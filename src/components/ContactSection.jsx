@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { MapPin, Phone, Clock, MessageCircle, ExternalLink } from 'lucide-react';
 import { CONTACT, SITE, buildWhatsAppUrl } from '../data/site.js';
+import { SubjectSelect } from './SubjectSelect.jsx';
 
 export function ContactSection({ sectionRef }) {
   const [name, setName] = useState('');
@@ -100,18 +101,13 @@ export function ContactSection({ sectionRef }) {
               </div>
 
               <div className="field">
-                <label htmlFor="contato-assunto">Qual é o seu assunto no INSS?</label>
-                <select
+                <SubjectSelect
                   id="contato-assunto"
+                  label="Qual é o seu assunto no INSS?"
+                  options={CONTACT.subjects}
                   value={subject}
-                  onChange={(e) => setSubject(e.target.value)}
-                >
-                  {CONTACT.subjects.map((item) => (
-                    <option key={item} value={item}>
-                      {item}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSubject}
+                />
               </div>
 
               <div className="field">

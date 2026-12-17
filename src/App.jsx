@@ -370,27 +370,12 @@ export default function App() {
         syncTouch: false, // Regra 02: toque nativo no celular, sem "rolagem de sabão"
       });
 
-      // Faixa de serviços reage ao scroll: acelera ao descer e anda para trás ao subir
-      let marqueeTarget = 1;
-      let marqueeRate = 1;
-      let marqueeApplied = 1;
-      lenis.on('scroll', (event) => {
+      lenis.on('scroll', () => {
         ScrollTrigger.update();
-        const v = event?.velocity || 0;
-        marqueeTarget = Math.max(-3, Math.min(4, 1 + v * 0.1));
       });
 
       onTicker = (time) => {
         lenis.raf(time * 1000);
-        marqueeTarget += (1 - marqueeTarget) * 0.06;
-        marqueeRate += (marqueeTarget - marqueeRate) * 0.12;
-        if (Math.abs(marqueeRate - marqueeApplied) > 0.02) {
-          marqueeApplied = marqueeRate;
-          const track = document.querySelector('.marquee-track');
-          track?.getAnimations?.().forEach((anim) => {
-            anim.playbackRate = marqueeRate;
-          });
-        }
       };
       gsap.ticker.add(onTicker);
       gsap.ticker.lagSmoothing(0);
