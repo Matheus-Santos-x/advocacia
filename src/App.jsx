@@ -175,15 +175,68 @@ export default function App() {
       layout.valid = true;
     };
 
+    // Seguidor da linha do tempo no celular. No celular a pessoa rola com petelecos: um peteleco atravessa
+    // centenas de pixels em 0,2 s, e uma animação presa ao scroll roda inteira nesse tempo e para seco
+    // (a letra aparece de uma vez, a câmera salta). Aqui a posição usada pelas animações persegue o scroll
+    // real com uma mola criticamente amortecida E um teto de velocidade: a sequência toda da balança
+    // nunca roda em menos de ~3,4 s, então tudo desliza como no PC com o Lenis.
+    const follow = { x: null, v: 0, raf: 0, last: 0 };
+    const FOLLOW_OMEGA = 6.5;
+    const FOLLOW_MIN_SECONDS = 3.4;
+    const followStep = (now) => {
+      follow.raf = 0;
+      const dt = Math.min(0.05, Math.max(0.001, (now - follow.last) / 1000));
+      follow.last = now;
+      const h = window.innerHeight || 1;
+      const pinSpan = Math.max(1, layout.takesH - layout.stickyH);
+      // Depois da saída da balança não precisa seguir (a balança já está coberta pelos cards)
+      const maxX = layout.takesTop + pinSpan + h * 0.7;
+      const target = Math.min(maxX, window.scrollY || 0);
+      if (follow.x === null) follow.x = target;
+      const vmax = pinSpan / FOLLOW_MIN_SECONDS;
+      let remaining = dt;
+      while (remaining > 1e-5) {
+        const step = Math.min(remaining, 1 / 60);
+        remaining -= step;
+        const x0 = follow.x - target;
+        const e = Math.exp(-FOLLOW_OMEGA * step);
+        const temp = (follow.v + FOLLOW_OMEGA * x0) * step;
+        let v = (follow.v - FOLLOW_OMEGA * temp) * e;
+        v = Math.max(-vmax, Math.min(vmax, v));
+        let nx = target + (x0 + temp) * e;
+        const maxMove = vmax * step;
+        nx = follow.x + Math.max(-maxMove, Math.min(maxMove, nx - follow.x));
+        follow.x = nx;
+        follow.v = v;
+      }
+      const done = Math.abs(target - follow.x) < 0.5 && Math.abs(follow.v) < 2;
+      if (done) {
+        follow.x = target;
+        follow.v = 0;
+      }
+      syncStageFromDom(false);
+      if (!done) follow.raf = requestAnimationFrame(followStep);
+    };
+    const kickFollow = () => {
+      if (follow.raf) return;
+      follow.last = performance.now();
+      follow.raf = requestAnimationFrame(followStep);
+    };
+
     const syncStageFromDom = (immediate = false) => {
       // Primeiro TODAS as leituras de layout, depois as escritas: misturar as duas força o navegador
       // a recalcular a página no meio do quadro (no celular isso trava a animação)
       const stageHeight = canvas.clientHeight || 1;
       const realScroll = window.scrollY || window.pageYOffset || 0;
-      if (immediate) snapSmoothScroll();
-      // Progresso das animações usa o scroll suavizado (no celular segue o dedo com inércia, como o Lenis no PC)
-      const scrollY = getSmoothScrollY();
+      if (immediate) {
+        snapSmoothScroll();
+        follow.x = null;
+        follow.v = 0;
+      }
       const isMobile = window.innerWidth < MOBILE_BREAKPOINT;
+      // Celular: a linha do tempo da balança segue o dedo por uma mola com velocidade máxima (followStep).
+      // Computador: o Lenis já espalha cada giro da roda; usa o scroll direto.
+      const scrollY = isMobile && follow.x !== null ? follow.x : getSmoothScrollY();
       // Com "reduzir movimento" as palavras ainda entram (é a pessoa rolando), só sem desfoque
       const wordMode = reducedMotion || isMobile ? 'lite' : 'full';
       const takesEl = takesRef.current;
@@ -243,7 +296,8 @@ export default function App() {
           revealWords(takeCta, ctaShow, isMobile ? 'none' : wordMode);
         }
         // Na saída, os textos da seção somem antes de cruzar a balança
-        const exitFade = 1 - segment(scrollY, pinEnd, pinEnd + stageHeight * 0.22);
+        // Some rápido e pelo scroll REAL: nada meio transparente subindo por baixo do cabeçalho
+        const exitFade = 1 - segment(realScroll, pinEnd - stageHeight * 0.04, pinEnd + stageHeight * 0.1);
         if (takeBlocks.final) setBlockFade(takeBlocks.final, exitFade);
         if (takeBlocks.right) setBlockFade(takeBlocks.right, exitFade);
       }
@@ -333,7 +387,14 @@ export default function App() {
     }
 
     // Toda atualização dos takes passa pelo scroll suavizado (um quadro por vez, nunca dentro do evento)
-    const unsubscribeSmooth = subscribeSmoothScroll(() => syncStageFromDom(false));
+    const unsubscribeSmooth = subscribeSmoothScroll(() => {
+      if (window.innerWidth < MOBILE_BREAKPOINT) {
+        if (!layout.valid) measureLayout();
+        kickFollow();
+      } else {
+        syncStageFromDom(false);
+      }
+    });
     // No celular a barra do navegador some e volta durante a rolagem e dispara "resize" só de altura.
     // Isso não muda o layout (seções em svh/lvh): não pode dar tranco na câmera nem recalcular o GSAP.
     let lastResizeW = window.innerWidth;
@@ -399,6 +460,7 @@ export default function App() {
       diagEl?.remove();
       document.removeEventListener('click', handleAnchorClick);
       unsubscribeSmooth();
+      if (follow.raf) cancelAnimationFrame(follow.raf);
       window.removeEventListener('resize', onResize);
       window.clearTimeout(resizeDebounceId);
       ro.disconnect();

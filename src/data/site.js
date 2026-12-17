@@ -156,7 +156,7 @@ export const STAGE_POSES = [
     // a balança sobe na metade da velocidade da página (parallax) e os cards a alcançam
     id: 'saida-de-baixo',
     desktop: { azimuthDeg: 14, radius: 6.0, camY: -0.7, modelX: 0, modelY: 3.9, scale: 1, tiltDeg: 0, focus: 1, focusWeight: 0 },
-    mobile: { azimuthDeg: 12, radius: 4.8, camY: -0.6, modelX: 0, modelY: 0.34, scale: 1, tiltDeg: 0, focus: 1, focusWeight: 0 },
+    mobile: { azimuthDeg: 12, radius: 4.8, camY: -0.6, modelX: 0, modelY: 0.14, scale: 1, tiltDeg: 0, focus: 1, focusWeight: 0 },
   },
 ];
 
