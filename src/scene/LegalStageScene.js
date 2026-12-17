@@ -3,6 +3,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { FontLoader } from 'three/addons/loaders/FontLoader.js';
+import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 import { MOBILE_BREAKPOINT, STAGE_MODEL, STAGE_POSES } from '../data/site.js';
 
 const DEG2RAD = Math.PI / 180;
@@ -20,6 +22,39 @@ const dampAngle = (a, b, k, dt) => {
   if (diff < -Math.PI) diff += Math.PI * 2;
   return a + diff * (1 - Math.exp(-k * dt));
 };
+
+// Desfoque de movimento leve: soma 9 amostras ao longo do deslocamento de cada pixel na tela.
+// O deslocamento vem da câmera (translação + zoom), calculado a cada quadro. Só roda quando a câmera anda.
+const MOTION_BLUR_VERT = `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+}
+`;
+
+const MOTION_BLUR_FRAG = `
+uniform sampler2D tScene;
+uniform vec2 uShift;   // deslocamento da tela inteira (uv)
+uniform vec2 uCenter;  // centro do zoom (uv)
+uniform float uZoom;   // quanto o zoom afasta/aproxima (fração por quadro)
+varying vec2 vUv;
+void main() {
+  vec2 motion = uShift + (vUv - uCenter) * uZoom;
+  vec4 sum = vec4(0.0);
+  for (int i = 0; i < 9; i++) {
+    float t = float(i) / 8.0 - 0.5;
+    vec4 c = texture2D(tScene, vUv + motion * t);
+    sum += vec4(c.rgb * c.a, c.a);
+  }
+  sum /= 9.0;
+  float a = sum.a;
+  gl_FragColor = vec4(a > 0.0001 ? sum.rgb / a : vec3(0.0), 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  gl_FragColor = vec4(gl_FragColor.rgb * a, a);
+}
+`;
 
 function disposeObject(root) {
   if (!root) return;
@@ -71,8 +106,10 @@ export class LegalStageScene {
       screenYFrac: 0,
       scale: 0.98,
       tiltRad: -9.5 * DEG2RAD,
-      // 0 = câmera mira o centro da balança · 1 = mira o prato da esquerda (take 1)
+      // focus: -1 = prato da esquerda · 1 = prato da direita (desliza entre eles sem tirar o zoom)
       focus: 0,
+      // focusWeight: 0 = câmera mira o centro da balança · 1 = mira o prato escolhido em focus
+      focusWeight: 0,
     };
     this.currentState = { ...this.targetState };
 
@@ -85,6 +122,18 @@ export class LegalStageScene {
     this.leftPanNode = null;
     this.rightPanNode = null;
 
+    // Letras 3D presas aos pratos (filhas do nó do prato: sobem e descem junto com ele)
+    this.textFont = null;
+    this.panTextContent = { left: [], right: [] };
+    this.panTextLines = { left: [], right: [] };
+    this.panTextReveal = { left: [], right: [] };
+    this.panTextGroups = [];
+    this.panTextMaterials = [];
+    // Inclinação extra pedida pelo scroll (os problemas pesam o prato da esquerda; as soluções equilibram)
+    this.tiltBiasRad = 0;
+    this.tmpVecA = new THREE.Vector3();
+    this.tmpVecB = new THREE.Vector3();
+
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
@@ -94,6 +143,8 @@ export class LegalStageScene {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.94;
+    // Planos de corte por linha: fazem as letras 3D "se escreverem" da esquerda para a direita
+    this.renderer.localClippingEnabled = true;
 
     this.scene = new THREE.Scene();
 
@@ -107,6 +158,7 @@ export class LegalStageScene {
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
     this.cameraTarget = new THREE.Vector3(0, 0, 0);
     this.focusPoint = new THREE.Vector3(0, 0, 0);
+    this.focusPointRight = new THREE.Vector3(0, 0, 0);
     // Distância (em unidades do modelo original) do ponto onde o prato pendura até o centro do prato
     this.panDrop = 0;
 
@@ -148,6 +200,8 @@ export class LegalStageScene {
     // Começa invisível até o GLB + texturas terminarem de carregar (Regra 02)
     this.canvas.style.opacity = '0';
 
+    this.setupMotionBlur();
+
     this.handleResize = this.resize.bind(this);
     this.handleVisibility = this.onVisibilityChange.bind(this);
 
@@ -157,7 +211,111 @@ export class LegalStageScene {
     this.resize();
     this.setProgress(0, { immediate: true });
     this.loadDefaultModel();
+    this.loadTextFont();
     this.startLoop();
+  }
+
+  setupMotionBlur() {
+    this.blurTarget = new THREE.WebGLRenderTarget(2, 2, { samples: 4, type: THREE.HalfFloatType });
+    this.blurMaterial = new THREE.ShaderMaterial({
+      uniforms: {
+        tScene: { value: this.blurTarget.texture },
+        uShift: { value: new THREE.Vector2() },
+        uCenter: { value: new THREE.Vector2(0.5, 0.5) },
+        uZoom: { value: 0 },
+      },
+      vertexShader: MOTION_BLUR_VERT,
+      fragmentShader: MOTION_BLUR_FRAG,
+      depthTest: false,
+      depthWrite: false,
+      blending: THREE.NoBlending,
+    });
+    this.blurQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.blurMaterial);
+    this.blurQuad.frustumCulled = false;
+    this.blurScene = new THREE.Scene();
+    this.blurScene.add(this.blurQuad);
+    this.blurCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    // Dois pontos fixos no mundo (os pratos) medem como a imagem anda entre um quadro e outro
+    this.blurRefs = [new THREE.Vector3(), new THREE.Vector3()];
+    this.blurPrev = null;
+    this.blurShift = new THREE.Vector2();
+    this.blurZoom = 0;
+    this.blurCenter = new THREE.Vector2(0.5, 0.5);
+    this.tmpSize = new THREE.Vector2();
+    this.tmpNdcA = new THREE.Vector3();
+    this.tmpNdcB = new THREE.Vector3();
+  }
+
+  // Calcula o borrão deste quadro a partir do movimento da câmera (normalizado para 60 quadros/s)
+  measureMotionBlur(dt) {
+    if (this.reducedMotion || !this.leftPanNode || !this.rightPanNode) {
+      this.blurZoom = 0;
+      this.blurShift.set(0, 0);
+      return false;
+    }
+    this.leftPanNode.getWorldPosition(this.blurRefs[0]);
+    this.rightPanNode.getWorldPosition(this.blurRefs[1]);
+    const a = this.tmpNdcA.copy(this.blurRefs[0]).project(this.camera);
+    const b = this.tmpNdcB.copy(this.blurRefs[1]).project(this.camera);
+    const now = { ax: a.x * 0.5 + 0.5, ay: a.y * 0.5 + 0.5, bx: b.x * 0.5 + 0.5, by: b.y * 0.5 + 0.5 };
+    const prev = this.blurPrev;
+    this.blurPrev = now;
+    if (!prev) return false;
+
+    const frames = Math.max(0.5, dt * 60);
+    const midNowX = (now.ax + now.bx) / 2;
+    const midNowY = (now.ay + now.by) / 2;
+    const distNow = Math.hypot(now.ax - now.bx, now.ay - now.by);
+    const distPrev = Math.hypot(prev.ax - prev.bx, prev.ay - prev.by);
+    const zoom = distPrev > 1e-4 ? (1 - distPrev / Math.max(1e-4, distNow)) / frames : 0;
+    // Deslocamento do ponto médio, descontando o que o zoom já explica
+    let shiftX = (midNowX - (prev.ax + prev.bx) / 2) / frames;
+    let shiftY = (midNowY - (prev.ay + prev.by) / 2) / frames;
+
+    // Intensidade fraca (como um obturador curto) e com teto, para só dar profundidade
+    const shutter = 0.55;
+    const maxLen = 0.018;
+    shiftX *= shutter;
+    shiftY *= shutter;
+    let zoomAmt = zoom * shutter;
+    const len = Math.hypot(shiftX, shiftY);
+    if (len > maxLen) {
+      shiftX *= maxLen / len;
+      shiftY *= maxLen / len;
+    }
+    zoomAmt = Math.max(-0.03, Math.min(0.03, zoomAmt));
+
+    // Suaviza para o borrão nascer e sumir sem degrau
+    const k = 1 - Math.exp(-14 * dt);
+    this.blurShift.x += (shiftX - this.blurShift.x) * k;
+    this.blurShift.y += (shiftY - this.blurShift.y) * k;
+    this.blurZoom += (zoomAmt - this.blurZoom) * k;
+    this.blurCenter.set(midNowX, midNowY);
+
+    const strength = Math.hypot(this.blurShift.x, this.blurShift.y) + Math.abs(this.blurZoom) * 0.5;
+    return strength > 0.0006;
+  }
+
+  renderFrame(dt) {
+    const blur = this.measureMotionBlur(dt);
+    if (!blur) {
+      this.renderer.setRenderTarget(null);
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
+    const size = this.renderer.getDrawingBufferSize(this.tmpSize);
+    if (this.blurTarget.width !== size.x || this.blurTarget.height !== size.y) {
+      this.blurTarget.setSize(size.x, size.y);
+    }
+    this.renderer.setRenderTarget(this.blurTarget);
+    this.renderer.clear();
+    this.renderer.render(this.scene, this.camera);
+    this.renderer.setRenderTarget(null);
+    const u = this.blurMaterial.uniforms;
+    u.uShift.value.copy(this.blurShift);
+    u.uCenter.value.copy(this.blurCenter);
+    u.uZoom.value = this.blurZoom;
+    this.renderer.render(this.blurScene, this.blurCamera);
   }
 
   getFitSize() {
@@ -219,6 +377,7 @@ export class LegalStageScene {
     const scale = lerp(a.scale, b.scale, easedT);
     const tiltDeg = lerp(a.tiltDeg, b.tiltDeg, easedT);
     const focus = lerp(a.focus || 0, b.focus || 0, easedT);
+    const focusWeight = lerp(a.focusWeight || 0, b.focusWeight || 0, easedT);
 
     let screenXFrac;
     let screenYFrac;
@@ -241,6 +400,7 @@ export class LegalStageScene {
     this.targetState.scale = scale;
     this.targetState.tiltRad = tiltDeg * DEG2RAD;
     this.targetState.focus = focus;
+    this.targetState.focusWeight = focusWeight;
   }
 
   setProgress(progress, { immediate = false } = {}) {
@@ -248,13 +408,144 @@ export class LegalStageScene {
     this.computeTargetState(progress);
 
     if (immediate || this.reducedMotion) {
-      this.currentState = { ...this.targetState };
-      this.beamAngle = this.targetState.tiltRad;
+      this.currentState = { ...this.targetState, tiltRad: this.targetState.tiltRad + this.tiltBiasRad };
+      this.beamAngle = this.currentState.tiltRad;
       this.prevBeamAngle = this.beamAngle;
       this.panSwingAngle = 0;
       this.panSwingVel = 0;
       this.applyCameraFrame();
       this.applyArticulation();
+      // Salto sem animação (carregamento, resize): não conta como movimento para o desfoque
+      this.blurPrev = null;
+    }
+  }
+
+  setTiltBias(deg) {
+    this.tiltBiasRad = deg * DEG2RAD;
+  }
+
+  // Textos curtos de cada prato (uma linha 3D por item)
+  setPanTexts({ left = [], right = [] } = {}) {
+    this.panTextContent = { left, right };
+    this.buildPanTexts();
+  }
+
+  // 0..1 por linha: 0 escondida, 1 escrita por inteiro
+  setPanTextReveal(side, values) {
+    this.panTextReveal[side] = values;
+  }
+
+  async loadTextFont() {
+    if (!STAGE_MODEL.textFont) return;
+    try {
+      const res = await fetch(STAGE_MODEL.textFont);
+      if (!res.ok) return;
+      const json = await res.json();
+      if (this.disposed) return;
+      this.textFont = new FontLoader().parse(json);
+      this.buildPanTexts();
+    } catch (err) {
+      console.warn('Fonte das letras 3D não carregou:', err);
+    }
+  }
+
+  disposePanTexts() {
+    for (const group of this.panTextGroups) {
+      group.parent?.remove(group);
+      group.traverse((child) => child.geometry?.dispose?.());
+    }
+    for (const mat of this.panTextMaterials) mat.dispose();
+    this.panTextGroups = [];
+    this.panTextMaterials = [];
+    this.panTextLines = { left: [], right: [] };
+  }
+
+  buildPanTexts() {
+    if (!this.textFont || !this.leftPanNode || !this.rightPanNode) return;
+    this.disposePanTexts();
+
+    // Medidas em unidades do próprio prato (iguais no PC e no celular; a escala vem do modelo)
+    const T = STAGE_MODEL.panText;
+    const build = (side, node, lines, colors) => {
+      const group = new THREE.Group();
+      group.name = `PanText_${side}`;
+      const n = lines.length;
+      lines.forEach((text, i) => {
+        const geo = new TextGeometry(text, {
+          font: this.textFont,
+          size: T.size,
+          depth: T.depth,
+          curveSegments: this.isMobile ? 3 : 4,
+          bevelEnabled: true,
+          bevelThickness: T.depth * 0.3,
+          bevelSize: T.size * 0.02,
+          bevelSegments: 1,
+        });
+        geo.computeBoundingBox();
+        const bb = geo.boundingBox;
+        geo.translate(-(bb.min.x + bb.max.x) / 2, 0, -T.depth / 2);
+        const width = bb.max.x - bb.min.x;
+        const fit = Math.min(1, T.maxWidth / width);
+
+        const plane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0);
+        const face = new THREE.MeshStandardMaterial({
+          color: colors.face,
+          metalness: 0.55,
+          roughness: 0.42,
+          clippingPlanes: [plane],
+        });
+        const sides = new THREE.MeshStandardMaterial({
+          color: colors.side,
+          metalness: 0.9,
+          roughness: 0.28,
+          clippingPlanes: [plane],
+        });
+        this.panTextMaterials.push(face, sides);
+
+        const mesh = new THREE.Mesh(geo, [face, sides]);
+        mesh.scale.setScalar(fit);
+        const baseY = T.bottomY + (n - 1 - i) * T.lineGap;
+        mesh.position.set(0, baseY, T.z);
+        mesh.visible = false;
+        group.add(mesh);
+        this.panTextLines[side].push({ mesh, plane, halfW: (width / 2) * fit, geoHalfW: width / 2, baseY });
+      });
+      node.add(group);
+      this.panTextGroups.push(group);
+    };
+
+    build('left', this.leftPanNode, this.panTextContent.left, { face: '#4a3420', side: '#a5824f' });
+    build('right', this.rightPanNode, this.panTextContent.right, { face: '#3b2c1b', side: '#d2ad6c' });
+  }
+
+  // Escreve cada linha: o plano de corte anda da esquerda para a direita e a linha assenta de leve
+  updatePanTexts() {
+    const T = STAGE_MODEL.panText;
+    for (const side of ['left', 'right']) {
+      const lines = this.panTextLines[side];
+      const values = this.panTextReveal[side] || [];
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const r = Math.max(0, Math.min(1, values[i] || 0));
+        if (r <= 0.001) {
+          line.mesh.visible = false;
+          continue;
+        }
+        line.mesh.visible = true;
+        const settle = this.reducedMotion ? 0 : (1 - easeOutCubic(r)) * T.size * 0.6;
+        line.mesh.position.y = line.baseY + settle;
+        line.mesh.updateMatrixWorld(true);
+
+        if (r >= 0.999 || this.reducedMotion) {
+          line.plane.set(this.tmpVecA.set(-1, 0, 0), 1e6);
+          continue;
+        }
+        // Corte em x (coordenadas da geometria): avança da borda esquerda até passar da direita
+        const cutX = -line.geoHalfW + (line.geoHalfW * 2 + T.size * 0.4) * r;
+        const point = this.tmpVecA.set(cutX, 0, 0).applyMatrix4(line.mesh.matrixWorld);
+        const normal = this.tmpVecB.setFromMatrixColumn(line.mesh.matrixWorld, 0).normalize().negate();
+        line.plane.setFromNormalAndCoplanarPoint(normal, point);
+      }
     }
   }
 
@@ -284,6 +575,7 @@ export class LegalStageScene {
       this.currentState.screenXFrac = 0;
       this.currentState.screenYFrac = 0;
       this.currentState.focus = 0;
+      this.currentState.focusWeight = 0;
     }
   }
 
@@ -474,15 +766,16 @@ export class LegalStageScene {
     if (this.leftPanNode) {
       wrapper.updateMatrixWorld(true);
       const panBox = new THREE.Box3().setFromObject(this.leftPanNode);
-      const panCenter = new THREE.Vector3();
-      panBox.getCenter(panCenter);
+      // Mira a região do prato + letras (35% da altura a partir do fundo), não o meio das correntes
+      const aimY = panBox.min.y + (panBox.max.y - panBox.min.y) * STAGE_MODEL.panAimFrac;
       const hang = new THREE.Vector3();
       this.leftPanNode.getWorldPosition(hang);
-      this.panDrop = (hang.y - panCenter.y) / (this.baseModelScale || 1);
+      this.panDrop = (hang.y - aimY) / (this.baseModelScale || 1);
     }
 
     this.modelRoot = wrapper;
     this.pivot.add(wrapper);
+    this.buildPanTexts();
 
     // Regra 02: surge esmaecendo em 0,6s apenas depois de carregado (sem artefato de z-sorting!)
     this.isModelReady = true;
@@ -506,11 +799,12 @@ export class LegalStageScene {
   }
 
   // Centro do prato da esquerda relativo ao pivô (sem o balanço de respiração, que continua visível na tela)
-  computeFocusPoint(out) {
+  computeFocusPoint(out, side = -1) {
     out.set(0, 0, 0);
-    if (!this.leftPanNode || !this.modelRoot) return out;
+    const node = side < 0 ? this.leftPanNode : this.rightPanNode;
+    if (!node || !this.modelRoot) return out;
     this.pivot.updateMatrixWorld(true);
-    this.leftPanNode.getWorldPosition(out);
+    node.getWorldPosition(out);
     out.sub(this.pivot.position);
     out.y -= this.panDrop * this.baseModelScale * this.pivot.scale.x;
     return out;
@@ -519,7 +813,7 @@ export class LegalStageScene {
   applyCameraFrame(nowMs = performance.now()) {
     if (this.inspectMode) return;
 
-    const { azimuthRad, radius, camY, screenXFrac, screenYFrac, scale, focus } = this.currentState;
+    const { azimuthRad, radius, camY, screenXFrac, screenYFrac, scale, focus, focusWeight } = this.currentState;
 
     const slideInFrac = (1 - easeOutCubic(this.entryProgress)) * (this.isMobile ? 0.14 : 0.22);
 
@@ -529,13 +823,17 @@ export class LegalStageScene {
     const orbitBreath = Math.sin(nowMs * 0.00075) * 0.03 * aliveAmp;
 
     // A respiração some no close do prato (senão o prato "nada" na tela inteira)
-    const breathAmp = 1 - (focus || 0) * 0.75;
+    const weight = Math.max(0, Math.min(1, focusWeight || 0));
+    const breathAmp = 1 - weight * 0.75;
     this.pivot.position.set(circleX * breathAmp, circleY * breathAmp, 0);
     this.pivot.scale.setScalar(scale);
 
     // A câmera gira em volta do alvo: centro da balança (focus 0) ou prato da esquerda (focus 1)
-    this.computeFocusPoint(this.focusPoint);
-    this.cameraTarget.copy(this.focusPoint).multiplyScalar(focus || 0);
+    // Alvo desliza em linha reta do prato da esquerda ao da direita (mesmo zoom), e o peso o leva ao centro
+    this.computeFocusPoint(this.focusPoint, -1);
+    this.computeFocusPoint(this.focusPointRight, 1);
+    const side = (Math.max(-1, Math.min(1, focus || 0)) + 1) / 2;
+    this.cameraTarget.copy(this.focusPoint).lerp(this.focusPointRight, side).multiplyScalar(weight);
 
     const az = azimuthRad + orbitBreath * breathAmp;
     this.camera.position.set(
@@ -590,6 +888,7 @@ export class LegalStageScene {
 
       // Regra 02: pausa renderização nas seções sem 3D para economizar GPU/bateria
       if (effectiveOpacity <= 0.005) {
+        this.blurPrev = null;
         return;
       }
 
@@ -604,7 +903,8 @@ export class LegalStageScene {
         this.currentState.screenYFrac = damp(this.currentState.screenYFrac, this.targetState.screenYFrac, k, dt);
         this.currentState.scale = damp(this.currentState.scale, this.targetState.scale, k, dt);
         this.currentState.focus = damp(this.currentState.focus, this.targetState.focus, k, dt);
-        this.currentState.tiltRad = damp(this.currentState.tiltRad, this.targetState.tiltRad, 5.5, dt);
+        this.currentState.focusWeight = damp(this.currentState.focusWeight, this.targetState.focusWeight, k, dt);
+        this.currentState.tiltRad = damp(this.currentState.tiltRad, this.targetState.tiltRad + this.tiltBiasRad, 5.5, dt);
 
         const breathTilt = this.reducedMotion ? 0 : Math.sin(now * 0.00125) * 0.018;
         this.prevBeamAngle = this.beamAngle;
@@ -624,9 +924,14 @@ export class LegalStageScene {
 
         this.applyArticulation();
         this.applyCameraFrame(now);
+        this.updatePanTexts();
       }
 
-      this.renderer.render(this.scene, this.camera);
+      if (this.inspectMode) {
+        this.renderer.render(this.scene, this.camera);
+      } else {
+        this.renderFrame(dt);
+      }
     };
 
     this.rafId = requestAnimationFrame(tick);
@@ -639,6 +944,7 @@ export class LegalStageScene {
     document.removeEventListener('visibilitychange', this.handleVisibility);
 
     this.controls.dispose();
+    this.disposePanTexts();
     if (this.modelRoot) {
       disposeObject(this.modelRoot);
     }
@@ -646,6 +952,9 @@ export class LegalStageScene {
       tex.dispose();
     }
     this.envRT?.dispose?.();
+    this.blurTarget?.dispose();
+    this.blurMaterial?.dispose();
+    this.blurQuad?.geometry.dispose();
     this.renderer.dispose();
   }
 }

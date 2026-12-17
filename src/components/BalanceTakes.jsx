@@ -15,7 +15,7 @@ function Words({ text }) {
   ));
 }
 
-function TakeBlock({ side, data, mark }) {
+function TakeBlock({ side, data }) {
   return (
     <div className={`take-block take-${side}`} data-block={side}>
       <span className="eyebrow take-eyebrow">
@@ -25,14 +25,10 @@ function TakeBlock({ side, data, mark }) {
       <h2 className="take-title">
         <Words text={data.title} />
       </h2>
-      <ul className="take-lines">
+      {/* Os itens aparecem em letras 3D em cima do prato; aqui ficam completos para leitor de tela e Google */}
+      <ul className="sr-only">
         {data.lines.map((line) => (
-          <li key={line}>
-            <span className={`take-mark is-${mark}`} data-w="" aria-hidden="true" />
-            <span>
-              <Words text={line} />
-            </span>
-          </li>
+          <li key={line}>{line}</li>
         ))}
       </ul>
     </div>
@@ -45,8 +41,8 @@ export function BalanceTakes({ sectionRef, stickyRef }) {
     <section id="planejamento-revisao" ref={sectionRef} className="takes-section" aria-label="Cálculo e revisão">
       <div ref={stickyRef} className="takes-sticky">
         <div className="container takes-layout">
-          <TakeBlock side="left" data={MOTION.left} mark="issue" />
-          <TakeBlock side="right" data={MOTION.right} mark="fix" />
+          <TakeBlock side="left" data={MOTION.left} />
+          <TakeBlock side="right" data={MOTION.right} />
 
           <div className="take-final" data-block="final">
             <p className="take-final-text">

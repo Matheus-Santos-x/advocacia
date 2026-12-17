@@ -7,15 +7,14 @@ import {
   CHAPTERS,
   HERO,
   MOBILE_BREAKPOINT,
-  PROCESS,
+  MOTION,
   SITE,
   buildWhatsAppUrl,
 } from './data/site.js';
-import { LegalStageScene } from './scene/LegalStageScene.js';
 import { Header } from './components/Header.jsx';
 import { FloatingWhatsApp } from './components/FloatingWhatsApp.jsx';
 import { MarqueeStrip } from './components/MarqueeStrip.jsx';
-import { OfficeSection } from './components/OfficeSection.jsx';
+import { ProcessSteps } from './components/ProcessSteps.jsx';
 import { FaqSection } from './components/FaqSection.jsx';
 import { ContactSection } from './components/ContactSection.jsx';
 import { ModelTestPanel } from './components/ModelTestPanel.jsx';
@@ -40,17 +39,48 @@ function clearCardGlow(event) {
 }
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
+
+// Quebra um título em palavras (uma vez só) para animar cada palavra com o scroll
+function splitTitleWords(el) {
+  if (el.dataset.split === '1') return Array.from(el.querySelectorAll('.title-word'));
+  if (el.children.length) return [];
+  const text = el.textContent.trim();
+  el.setAttribute('aria-label', text);
+  el.textContent = '';
+  const words = text.split(/\s+/).map((word, idx, arr) => {
+    const span = document.createElement('span');
+    span.className = 'title-word';
+    span.setAttribute('aria-hidden', 'true');
+    span.textContent = word;
+    el.appendChild(span);
+    if (idx < arr.length - 1) el.appendChild(document.createTextNode(' '));
+    return span;
+  });
+  el.dataset.split = '1';
+  return words;
+}
 const segment = (u, a, b) => clamp01((u - a) / Math.max(0.0001, b - a));
 
 // Linha do tempo dos takes (u = 0 no início da tela presa, 1 no fim)
 const TAKES_TIMELINE = {
-  leftWrite: [0.03, 0.34], // take 1: textos da esquerda se escrevendo
-  zoomOut: [0.36, 0.5], // a câmera abre e mostra a balança inteira
-  leftFadeMobile: [0.36, 0.44], // no celular o texto da esquerda sai para dar lugar ao da direita
-  rightWrite: [0.53, 0.8], // take 2: textos da direita se escrevendo
-  balance: [0.82, 0.94], // a balança se equilibra
-  finalWrite: [0.84, 0.95], // frase final + botão
+  leftTitle: [0.0, 0.07], // título do prato da esquerda
+  leftPan: [0.06, 0.32], // close na esquerda: letras 3D dos problemas se escrevem e o prato desce
+  toRight: [0.34, 0.46], // a câmera desliza até o prato da direita, sem tirar o zoom
+  leftFade: [0.34, 0.4], // o título da esquerda sai
+  rightTitle: [0.42, 0.5], // título do prato da direita
+  rightPan: [0.48, 0.74], // close na direita: letras 3D das soluções se escrevem
+  toFinal: [0.76, 0.9], // a câmera abre na balança inteira
+  rebalance: [0.8, 0.94], // e só então a balança se mexe e fica em equilíbrio
+  finalWrite: [0.86, 0.97], // frase final + botão
 };
+
+// 0..1 por linha 3D: cada linha começa quando a anterior está na metade
+function panLineValues(local, count) {
+  const overlap = 1.6;
+  const values = [];
+  for (let i = 0; i < count; i++) values.push(clamp01((local * (count - 1 + overlap) - i) / overlap));
+  return values;
+}
 
 // Revela as palavras de um bloco em sequência: cada palavra sai do desfoque, sobe e aparece
 function revealWords(entry, local, reducedMotion) {
@@ -103,12 +133,9 @@ export default function App() {
     if (!canvas) return undefined;
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const stage = new LegalStageScene(canvas, {
-      onStatusChange: (msg) => setModelStatus(msg),
-    });
-    stageRef.current = stage;
-    // Para conferir a cena pelo console quando o site é aberto com ?modelos
-    if (new URLSearchParams(window.location.search).has('modelos')) window.__stage = stage;
+    // A cena 3D (Three.js) carrega em paralelo, depois do texto: a página aparece antes
+    let stage = null;
+    let disposed = false;
 
     // Palavras de cada bloco dos takes (lidas uma vez do DOM)
     const takeBlocks = {};
@@ -144,16 +171,26 @@ export default function App() {
           progress = segment(scrollY, takesTop * 0.12, takesTop);
         } else {
           u = clamp01((scrollY - takesTop) / pinSpan);
-          progress = 1 + segment(u, T.zoomOut[0], T.zoomOut[1]) + segment(u, T.balance[0], T.balance[1]);
+          progress = 1 + segment(u, T.toRight[0], T.toRight[1]) + segment(u, T.toFinal[0], T.toFinal[1]);
         }
-        stage.setProgress(progress, { immediate });
+        const leftPan = panLineValues(segment(u, T.leftPan[0], T.leftPan[1]), MOTION.left.pan.length);
+        const rightPan = panLineValues(segment(u, T.rightPan[0], T.rightPan[1]), MOTION.right.pan.length);
+        const avg = (vals) => vals.reduce((sum, v) => sum + v, 0) / Math.max(1, vals.length);
+        if (stage) {
+          stage.setProgress(progress, { immediate });
+          stage.setPanTextReveal('left', leftPan);
+          stage.setPanTextReveal('right', rightPan);
+          // Os problemas pesam o prato da esquerda; o equilíbrio vem quando a câmera abre
+          const settle = segment(u, T.rebalance[0], T.rebalance[1]);
+          stage.setTiltBias(MOTION.left.weightDeg * avg(leftPan) * (1 - settle));
+        }
 
         if (takeBlocks.left) {
-          revealWords(takeBlocks.left, segment(u, T.leftWrite[0], T.leftWrite[1]), reducedMotion);
-          setBlockFade(takeBlocks.left, isMobile ? 1 - segment(u, T.leftFadeMobile[0], T.leftFadeMobile[1]) : 1);
+          revealWords(takeBlocks.left, segment(u, T.leftTitle[0], T.leftTitle[1]), reducedMotion);
+          setBlockFade(takeBlocks.left, 1 - segment(u, T.leftFade[0], T.leftFade[1]));
         }
         if (takeBlocks.right) {
-          revealWords(takeBlocks.right, segment(u, T.rightWrite[0], T.rightWrite[1]), reducedMotion);
+          revealWords(takeBlocks.right, segment(u, T.rightTitle[0], T.rightTitle[1]), reducedMotion);
         }
         if (takeBlocks.final) {
           revealWords(takeBlocks.final, segment(u, T.finalWrite[0], T.finalWrite[1]), reducedMotion);
@@ -161,7 +198,7 @@ export default function App() {
       }
 
       // A balança fica atrás dos cards de atuação: some enquanto eles sobem por cima dela
-      if (chaptersRef.current) {
+      if (chaptersRef.current && stage) {
         const top = chaptersRef.current.getBoundingClientRect().top;
         const vis = (top - stageHeight * 0.06) / Math.max(1, stageHeight * 0.3);
         stage.setSectionVisibility(vis);
@@ -176,6 +213,18 @@ export default function App() {
     // Regra 02: sincroniza no carregamento sem amortecimento (zero pulo no 1º scroll!)
     syncStageFromDom(true);
 
+    import('./scene/LegalStageScene.js').then(({ LegalStageScene }) => {
+      if (disposed) return;
+      stage = new LegalStageScene(canvas, {
+        onStatusChange: (msg) => setModelStatus(msg),
+      });
+      stage.setPanTexts({ left: MOTION.left.pan, right: MOTION.right.pan });
+      stageRef.current = stage;
+      // Para conferir a cena pelo console quando o site é aberto com ?modelos
+      if (new URLSearchParams(window.location.search).has('modelos')) window.__stage = stage;
+      syncStageFromDom(true);
+    });
+
     let lenis = null;
     let onTicker = null;
 
@@ -187,13 +236,28 @@ export default function App() {
         syncTouch: false, // Regra 02: toque nativo no celular, sem "rolagem de sabão"
       });
 
-      lenis.on('scroll', () => {
+      // Faixa de serviços reage ao scroll: acelera ao descer e anda para trás ao subir
+      let marqueeTarget = 1;
+      let marqueeRate = 1;
+      let marqueeApplied = 1;
+      lenis.on('scroll', (event) => {
         ScrollTrigger.update();
         syncStageFromDom(false);
+        const v = event?.velocity || 0;
+        marqueeTarget = Math.max(-3, Math.min(4, 1 + v * 0.1));
       });
 
       onTicker = (time) => {
         lenis.raf(time * 1000);
+        marqueeTarget += (1 - marqueeTarget) * 0.06;
+        marqueeRate += (marqueeTarget - marqueeRate) * 0.12;
+        if (Math.abs(marqueeRate - marqueeApplied) > 0.02) {
+          marqueeApplied = marqueeRate;
+          const track = document.querySelector('.marquee-track');
+          track?.getAnimations?.().forEach((anim) => {
+            anim.playbackRate = marqueeRate;
+          });
+        }
       };
       gsap.ticker.add(onTicker);
       gsap.ticker.lagSmoothing(0);
@@ -235,7 +299,7 @@ export default function App() {
       });
     }
 
-    // Suaviza cliques em links âncora internos (#atuacao, #escritorio, etc.)
+    // Suaviza cliques em links âncora internos (#atuacao, #como-funciona, etc.)
     const handleAnchorClick = (event) => {
       const anchor = event.target.closest('a[href^="#"]');
       if (!anchor) return;
@@ -262,7 +326,8 @@ export default function App() {
       ro.disconnect();
       if (onTicker) gsap.ticker.remove(onTicker);
       lenis?.destroy?.();
-      stage.dispose();
+      disposed = true;
+      stage?.dispose();
       stageRef.current = null;
     };
   }, []);
@@ -333,23 +398,37 @@ export default function App() {
         );
       });
 
-      // Cena 4: foto do escritório entrando da esquerda para a direita com leve blur
-      gsap.utils.toArray('.reveal-slide-photo').forEach((el) => {
+      // Títulos das seções: cada palavra sai do desfoque conforme a pessoa rola (ligado ao scroll)
+      gsap.utils.toArray('.section-title, .chapter-title').forEach((title) => {
+        const words = splitTitleWords(title);
+        if (!words.length) return;
         gsap.fromTo(
-          el,
-          { opacity: 0, x: -34, filter: 'blur(7px)' },
+          words,
+          { opacity: 0.12, yPercent: 45, filter: 'blur(6px)' },
+          {
+            opacity: 1,
+            yPercent: 0,
+            filter: 'blur(0px)',
+            stagger: 0.08,
+            ease: 'none',
+            scrollTrigger: { trigger: title, start: 'top 92%', end: 'top 58%', scrub: 0.6 },
+          }
+        );
+      });
+
+      // Listas entram uma por uma, da esquerda (perguntas, contatos, itens dos cards)
+      gsap.utils.toArray('.faq-list, .contact-info-list, .chapter-list').forEach((list) => {
+        gsap.fromTo(
+          list.children,
+          { opacity: 0, x: -18 },
           {
             opacity: 1,
             x: 0,
-            filter: 'blur(0px)',
-            duration: 0.82,
+            duration: 0.6,
+            stagger: 0.08,
             ease: 'power3.out',
-            clearProps: 'filter,transform',
-            scrollTrigger: {
-              trigger: el,
-              start: 'top 84%',
-              once: true,
-            },
+            clearProps: 'transform',
+            scrollTrigger: { trigger: list, start: 'top 88%', once: true },
           }
         );
       });
@@ -542,31 +621,8 @@ export default function App() {
         {/* CENA 4 — FAIXA DESLIZANTE (E10) */}
         <MarqueeStrip />
 
-        {/* CENA 4 — FOTO REAL DO ESCRITÓRIO (QUEM SOMOS & ONDE ESTAMOS) */}
-        <OfficeSection />
-
-        {/* CENA 5 — COMO FUNCIONA (4 PASSOS CLAROS) */}
-        <section id="como-funciona" className="editorial-band is-surface">
-          <div className="container">
-            <div className="section-header-narrow reveal-block">
-              <span className="eyebrow">{PROCESS.eyebrow}</span>
-              <h2 className="section-title">{PROCESS.title}</h2>
-              <p className="lead-text" style={{ marginTop: 16 }}>
-                {PROCESS.body}
-              </p>
-            </div>
-
-            <div className="steps-grid">
-              {PROCESS.steps.map((step) => (
-                <article key={step.number} className="step-card reveal-block">
-                  <span className="step-num">{step.number}</span>
-                  <h3>{step.title}</h3>
-                  <p>{step.description}</p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
+        {/* CENA 5 — COMO FUNCIONA (galeria que anda para o lado com o scroll) */}
+        <ProcessSteps />
 
         {/* CENA 6 — DÚVIDAS FREQUENTES (FAQ E37 + CTA WHATSAPP LOGO ABAIXO) */}
         <FaqSection />

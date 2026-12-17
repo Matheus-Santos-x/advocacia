@@ -43,11 +43,6 @@ export const SITE = {
   instagramUrl: '',
   instagramHandle: '',
 
-  // 3) Foto real da fachada (já otimizada em public/images/fachada.webp)
-  officePhoto: '/images/fachada.webp',
-  officePhotoAlt:
-    'Fachada moderna em vidro espelhado e pedra do escritório André Takashi Ono Advocacia na Rua Treze de Maio, 972, Centro de Lençóis Paulista',
-
   // 4) Aviso discreto de proposta conceitual no rodapé (deixar '' quando o site for oficializado)
   conceptNotice: 'Proposta conceitual de website · não oficial até aprovação do escritório.',
 
@@ -77,9 +72,9 @@ export function buildWhatsAppUrl(customMessage = SITE.defaultWhatsAppMessage) {
 
 export const NAV_LINKS = [
   { label: 'Atuação', href: '#atuacao' },
-  { label: 'O Escritório', href: '#escritorio' },
   { label: 'Como Funciona', href: '#como-funciona' },
   { label: 'Dúvidas', href: '#duvidas' },
+  { label: 'Contato', href: '#agendamento' },
 ];
 
 export const HERO = {
@@ -112,110 +107,54 @@ export const STAGE_MODEL = {
   bronzeTexture: '/images/bronze.webp',
   fitSizeDesktop: 1.9,
   fitSizeMobile: 1.24,
+  // Fonte das letras 3D (gerada por scripts/gerar-fonte-3d.cjs, só com as letras do português)
+  textFont: '/fonts/cormorant-700.typeface.json',
+  // Para onde a câmera mira no close: 0 = fundo do prato, 1 = argola de cima
+  panAimFrac: 0.34,
+  // Letras 3D em cima dos pratos, em unidades do próprio prato (a bacia fica em y ≈ -1,0 e tem 0,84 de largura)
+  panText: {
+    size: 0.085, // altura da letra
+    depth: 0.022, // espessura (relevo)
+    lineGap: 0.125, // distância entre as linhas
+    bottomY: -0.97, // linha de baixo, logo acima da bacia
+    z: 0.3, // na frente das correntes
+    maxWidth: 0.8, // linha mais larga que isso encolhe para caber no prato
+  },
 };
 
 // Sequência de takes (o scroll comanda tudo):
-// 0 abertura → 1 close no prato da esquerda → 2 balança inteira → 3 balança em equilíbrio
-// - focus: 0 = câmera mira o centro da balança · 1 = mira o centro do prato da esquerda
+// 0 abertura → 1 close no prato da esquerda → 2 close no prato da direita → 3 balança inteira em equilíbrio
+// - focus: -1 prato da esquerda · 1 prato da direita · focusWeight: 0 centro da balança, 1 o prato
 // - radius / camY: distância e altura da câmera em volta do ponto mirado
 export const STAGE_POSES = [
   {
     id: 'abertura',
-    desktop: {
-      azimuthDeg: -16,
-      radius: 6.3,
-      camY: 0.42,
-      modelX: 1.38,
-      modelY: -0.04,
-      scale: 0.98,
-      tiltDeg: -9.5,
-      focus: 0,
-    },
-    mobile: {
-      azimuthDeg: -12,
-      radius: 6.55,
-      camY: 0.34,
-      modelX: 0.0,
-      modelY: 0.24,
-      scale: 0.86,
-      tiltDeg: -9.5,
-      swingX: 0,
-      focus: 0,
-    },
+    desktop: { azimuthDeg: -16, radius: 6.3, camY: 0.42, modelX: 1.38, modelY: -0.04, scale: 0.98, tiltDeg: -9.5, focus: -1, focusWeight: 0 },
+    mobile: { azimuthDeg: -12, radius: 6.55, camY: 0.34, modelX: 0, modelY: 0.24, scale: 0.86, tiltDeg: -9.5, swingX: 0, focus: -1, focusWeight: 0 },
   },
   {
+    // Close no prato da esquerda: os problemas se escrevem e o prato desce
     id: 'take-prato-esquerdo',
-    desktop: {
-      azimuthDeg: -10,
-      radius: 2.35,
-      camY: 0.16,
-      modelX: 0.62,
-      modelY: 0,
-      scale: 1,
-      tiltDeg: -9.5,
-      focus: 1,
-    },
-    mobile: {
-      azimuthDeg: -8,
-      radius: 2.75,
-      camY: 0.1,
-      modelX: 0,
-      modelY: 0.27,
-      scale: 1,
-      tiltDeg: -9.5,
-      focus: 1,
-    },
+    desktop: { azimuthDeg: -8, radius: 2.6, camY: 0.12, modelX: 0.62, modelY: 0, scale: 1, tiltDeg: 0, focus: -1, focusWeight: 1 },
+    mobile: { azimuthDeg: -6, radius: 2.3, camY: 0.08, modelX: 0, modelY: -0.06, scale: 1, tiltDeg: 0, focus: -1, focusWeight: 1 },
   },
   {
-    id: 'take-balanca-inteira',
-    desktop: {
-      azimuthDeg: -8,
-      radius: 6.4,
-      camY: 0.32,
-      modelX: 0,
-      modelY: 0.55,
-      scale: 1,
-      tiltDeg: -9.5,
-      focus: 0,
-    },
-    mobile: {
-      azimuthDeg: -6,
-      radius: 5.6,
-      camY: 0.3,
-      modelX: 0,
-      modelY: 0.24,
-      scale: 1,
-      tiltDeg: -9.5,
-      focus: 0,
-    },
+    // A câmera desliza (sem tirar o zoom) até o prato da direita: as soluções se escrevem
+    id: 'take-prato-direito',
+    desktop: { azimuthDeg: 8, radius: 2.6, camY: 0.12, modelX: -0.62, modelY: 0, scale: 1, tiltDeg: 0, focus: 1, focusWeight: 1 },
+    mobile: { azimuthDeg: 6, radius: 2.3, camY: 0.08, modelX: 0, modelY: -0.06, scale: 1, tiltDeg: 0, focus: 1, focusWeight: 1 },
   },
   {
+    // Abre na balança inteira; ela se mexe e fica em equilíbrio com as letras nos dois pratos
     id: 'take-equilibrio',
-    desktop: {
-      azimuthDeg: 0,
-      radius: 6.4,
-      camY: 0.3,
-      modelX: 0,
-      modelY: 0.55,
-      scale: 1,
-      tiltDeg: 0,
-      focus: 0,
-    },
-    mobile: {
-      azimuthDeg: 0,
-      radius: 5.6,
-      camY: 0.28,
-      modelX: 0,
-      modelY: 0.24,
-      scale: 1,
-      tiltDeg: 0,
-      focus: 0,
-    },
+    desktop: { azimuthDeg: 0, radius: 6.4, camY: 0.3, modelX: 0, modelY: 0.55, scale: 1, tiltDeg: 0, focus: 1, focusWeight: 0 },
+    mobile: { azimuthDeg: 0, radius: 5.0, camY: 0.28, modelX: 0, modelY: 0.02, scale: 1, tiltDeg: 0, focus: 1, focusWeight: 0 },
   },
 ];
 
 // ============================================================================
-// TEXTOS QUE SE ESCREVEM NA BALANÇA (take 1 = problemas · take 2 = o que a equipe faz)
+// TEXTOS DA BALANÇA (prato da esquerda = problemas · prato da direita = o que a equipe faz)
+// title/eyebrow aparecem na tela; lines ficam para leitor de tela e Google; pan vira letra 3D no prato
 // Regra OAB (Provimento 205/2021): sem prometer resultado; descrever o trabalho.
 // ============================================================================
 export const MOTION = {
@@ -228,6 +167,10 @@ export const MOTION = {
       'Tempo especial ou rural que não foi contado',
       'Pedido feito antes da hora ou na regra errada',
     ],
+    // Versão curta que aparece em letras 3D em cima do prato da esquerda (até ~18 letras por linha)
+    pan: ['CNIS incompleto', 'Vínculo faltando', 'Tempo não contado', 'Regra errada'],
+    // Quanto o prato da esquerda desce enquanto os problemas aparecem (graus); volta a 0 quando a câmera abre
+    weightDeg: 8,
   },
   right: {
     eyebrow: 'O que a nossa equipe faz',
@@ -238,6 +181,8 @@ export const MOTION = {
       'Averbação dos vínculos que faltavam',
       'Pedido planejado na regra mais vantajosa',
     ],
+    // Versão curta em letras 3D em cima do prato da direita
+    pan: ['Revisão completa', 'CNIS corrigido', 'Vínculos averbados', 'Pedido planejado'],
   },
   final: 'Planeje hoje, receba o justo.',
   ctaLabel: 'Solicitar análise documental',
@@ -299,32 +244,6 @@ export const MARQUEE_ITEMS = [
   'Revisão de Benefício',
   'Acerto de CNIS',
 ];
-
-export const ABOUT = {
-  eyebrow: 'Quem Somos · Onde Estamos',
-  title: 'André Takashi Ono Advocacia — estrutura própria no Centro de Lençóis Paulista.',
-  body:
-    'Constituído como Ono e Bianchi Sociedade de Advogados e ativo desde 2016, nosso escritório une estrutura moderna, escuta atenta e rigor técnico para orientar trabalhadores, aposentados e famílias de Lençóis Paulista e região — sempre em linguagem direta e dentro do Código de Ética da OAB.',
-  bodyMobile:
-    'Ativos desde 2016 no Centro de Lençóis Paulista (Ono e Bianchi Sociedade de Advogados), unimos estrutura moderna, escuta atenta e rigor técnico no INSS.',
-  pillars: [
-    {
-      title: 'Sem juridiquês',
-      description:
-        'Explicamos cada etapa, documento e prazo em português claro para você decidir com tranquilidade.',
-    },
-    {
-      title: 'Análise documento a documento',
-      description:
-        'Conferência cuidadosa de CNIS, carteiras de trabalho, PPP e laudos antes de qualquer protocolo.',
-    },
-    {
-      title: 'Sede física acessível no Centro',
-      description:
-        'Atendimento presencial na Rua Treze de Maio, 972 e acompanhamento ágil pelo WhatsApp.',
-    },
-  ],
-};
 
 export const PROCESS = {
   eyebrow: 'Como Funciona',
