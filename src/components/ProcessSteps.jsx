@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { PROCESS } from '../data/site.js';
+import { getSmoothScrollY, subscribeSmoothScroll } from '../lib/smoothScroll.js';
 
 // CENA 5 — COMO FUNCIONA: rolando para baixo, os 4 cards andam para o lado (galeria com encaixe).
 // A seção só prende o tempo exato de passar os cards; no último, o scroll volta ao normal.
@@ -23,17 +24,20 @@ export function ProcessSteps() {
     let overflow = 0;
     let raf = 0;
     let lastActive = -1;
+    let absTop = 0;
 
     const measure = () => {
       overflow = Math.max(0, track.scrollWidth - viewport.clientWidth);
       // Altura = tela presa + exatamente a distância que os cards precisam andar
       section.style.height = overflow > 0 ? `${sticky.offsetHeight + overflow}px` : '';
+      absTop = section.getBoundingClientRect().top + (window.scrollY || 0);
       update();
     };
 
     const update = () => {
       raf = 0;
-      const top = section.getBoundingClientRect().top;
+      // Posição real da seção + scroll suavizado: no celular os cards deslizam com inércia
+      const top = absTop - getSmoothScrollY();
       const p = overflow > 0 ? Math.max(0, Math.min(1, -top / overflow)) : 0;
       track.style.transform = `translate3d(${(-p * overflow).toFixed(1)}px, 0, 0)`;
 
@@ -53,19 +57,17 @@ export function ProcessSteps() {
       }
     };
 
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(update);
-    };
-
     measure();
-    window.addEventListener('scroll', onScroll, { passive: true });
+    const unsubscribe = subscribeSmoothScroll(() => update());
     const ro = new ResizeObserver(measure);
     ro.observe(viewport);
     ro.observe(track);
+    // A posição da seção muda se algo acima dela mudar de altura (fontes, largura da tela)
+    ro.observe(document.body);
     document.fonts?.ready?.then(measure);
 
     return () => {
-      window.removeEventListener('scroll', onScroll);
+      unsubscribe();
       ro.disconnect();
       if (raf) cancelAnimationFrame(raf);
     };

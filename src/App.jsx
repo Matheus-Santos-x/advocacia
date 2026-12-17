@@ -19,6 +19,7 @@ import { FaqSection } from './components/FaqSection.jsx';
 import { ContactSection } from './components/ContactSection.jsx';
 import { ModelTestPanel } from './components/ModelTestPanel.jsx';
 import { BalanceTakes } from './components/BalanceTakes.jsx';
+import { getSmoothScrollY, snapSmoothScroll, subscribeSmoothScroll } from './lib/smoothScroll.js';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -158,22 +159,39 @@ export default function App() {
       entry.el.style.visibility = v <= 0 ? 'hidden' : '';
     };
 
+    // Posições das seções guardadas: medir o layout a cada quadro (depois de escrever estilos) trava o celular.
+    // Só mede de novo no carregamento, resize, fontes e quando a altura da página muda.
+    const layout = { valid: false, takesTop: 0, takesH: 0, stickyH: 0, chaptersTop: null };
+    const measureLayout = () => {
+      const y = window.scrollY || window.pageYOffset || 0;
+      const takesEl = takesRef.current;
+      const stickyEl = takesStickyRef.current;
+      layout.takesTop = takesEl ? takesEl.getBoundingClientRect().top + y : 0;
+      layout.takesH = takesEl ? takesEl.offsetHeight : 0;
+      layout.stickyH = stickyEl ? stickyEl.offsetHeight : 0;
+      layout.chaptersTop = chaptersRef.current ? chaptersRef.current.getBoundingClientRect().top + y : null;
+      layout.valid = true;
+    };
+
     const syncStageFromDom = (immediate = false) => {
       // Primeiro TODAS as leituras de layout, depois as escritas: misturar as duas força o navegador
       // a recalcular a página no meio do quadro (no celular isso trava a animação)
       const stageHeight = canvas.clientHeight || 1;
-      const scrollY = window.scrollY || window.pageYOffset || 0;
+      const realScroll = window.scrollY || window.pageYOffset || 0;
+      if (immediate) snapSmoothScroll();
+      // Progresso das animações usa o scroll suavizado (no celular segue o dedo com inércia, como o Lenis no PC)
+      const scrollY = getSmoothScrollY();
       const isMobile = window.innerWidth < MOBILE_BREAKPOINT;
       const wordMode = reducedMotion ? 'none' : isMobile ? 'lite' : 'full';
       const takesEl = takesRef.current;
       const stickyEl = takesStickyRef.current;
-      const chaptersTop = chaptersRef.current ? chaptersRef.current.getBoundingClientRect().top : null;
-      const takesRectTop = takesEl ? takesEl.getBoundingClientRect().top : 0;
-      const takesH = takesEl ? takesEl.offsetHeight : 0;
-      const stickyH = stickyEl ? stickyEl.offsetHeight : 0;
+      if (immediate || !layout.valid) measureLayout();
+      const chaptersTop = layout.chaptersTop === null ? null : layout.chaptersTop - realScroll;
+      const takesH = layout.takesH;
+      const stickyH = layout.stickyH;
 
       if (takesEl && stickyEl) {
-        const takesTop = takesRectTop + scrollY;
+        const takesTop = layout.takesTop;
         const pinSpan = Math.max(1, takesH - stickyH);
         const T = TAKES_TIMELINE;
 
@@ -291,7 +309,6 @@ export default function App() {
       let marqueeApplied = 1;
       lenis.on('scroll', (event) => {
         ScrollTrigger.update();
-        syncStageFromDom(false);
         const v = event?.velocity || 0;
         marqueeTarget = Math.max(-3, Math.min(4, 1 + v * 0.1));
       });
@@ -312,7 +329,8 @@ export default function App() {
       gsap.ticker.lagSmoothing(0);
     }
 
-    const onNativeScroll = () => syncStageFromDom(false);
+    // Toda atualização dos takes passa pelo scroll suavizado (um quadro por vez, nunca dentro do evento)
+    const unsubscribeSmooth = subscribeSmoothScroll(() => syncStageFromDom(false));
     // No celular a barra do navegador some e volta durante a rolagem e dispara "resize" só de altura.
     // Isso não muda o layout (seções em svh/lvh): não pode dar tranco na câmera nem recalcular o GSAP.
     let lastResizeW = window.innerWidth;
@@ -328,9 +346,6 @@ export default function App() {
       ScrollTrigger.refresh();
     };
 
-    if (!lenis) {
-      window.addEventListener('scroll', onNativeScroll, { passive: true });
-    }
     window.addEventListener('resize', onResize);
 
     // Recalcula pontos com debounce apenas quando a altura real do documento mudar (ex.: FAQ)
@@ -342,6 +357,7 @@ export default function App() {
       lastObservedHeight = nextH;
       window.clearTimeout(resizeDebounceId);
       resizeDebounceId = window.setTimeout(() => {
+        measureLayout();
         syncStageFromDom(false);
         ScrollTrigger.refresh();
       }, 150);
@@ -379,9 +395,7 @@ export default function App() {
       window.clearInterval(diagTimer);
       diagEl?.remove();
       document.removeEventListener('click', handleAnchorClick);
-      if (!lenis) {
-        window.removeEventListener('scroll', onNativeScroll);
-      }
+      unsubscribeSmooth();
       window.removeEventListener('resize', onResize);
       window.clearTimeout(resizeDebounceId);
       ro.disconnect();
