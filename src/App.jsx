@@ -166,7 +166,12 @@ export default function App() {
 
         let progress;
         let u = 0;
-        if (scrollY < takesTop) {
+        const pinEnd = takesTop + pinSpan;
+        if (scrollY > pinEnd) {
+          // Saída: a seção soltou e os cards sobem; a câmera desce até olhar a balança de baixo
+          u = 1;
+          progress = 3 + segment(scrollY, pinEnd, pinEnd + stageHeight * 0.55);
+        } else if (scrollY < takesTop) {
           // Saindo da abertura: a câmera mergulha até o prato da esquerda (take 1)
           progress = segment(scrollY, takesTop * 0.12, takesTop);
         } else {
@@ -195,6 +200,10 @@ export default function App() {
         if (takeBlocks.final) {
           revealWords(takeBlocks.final, segment(u, T.finalWrite[0], T.finalWrite[1]), reducedMotion);
         }
+        // Na saída, os textos da seção somem antes de cruzar a balança
+        const exitFade = 1 - segment(scrollY, pinEnd, pinEnd + stageHeight * 0.22);
+        if (takeBlocks.final) setBlockFade(takeBlocks.final, exitFade);
+        if (takeBlocks.right) setBlockFade(takeBlocks.right, exitFade);
       }
 
       // A balança fica atrás dos cards de atuação: some enquanto eles sobem por cima dela

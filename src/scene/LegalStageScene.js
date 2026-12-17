@@ -145,6 +145,9 @@ export class LegalStageScene {
     this.renderer.toneMappingExposure = 0.94;
     // Planos de corte por linha: fazem as letras 3D "se escreverem" da esquerda para a direita
     this.renderer.localClippingEnabled = true;
+    // Sombra só das letras 3D, projetada dentro das bacias (poucos objetos: custa pouco)
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.scene = new THREE.Scene();
 
@@ -169,6 +172,23 @@ export class LegalStageScene {
     const keyLight = new THREE.DirectionalLight(0xfff1d8, 1.95);
     keyLight.position.set(4.2, 5.4, 4.6);
     this.scene.add(keyLight);
+
+    // Luz de cima e um pouco de trás: projeta a sombra das letras para a frente, dentro da bacia
+    const shadowLight = new THREE.DirectionalLight(0xfff4e2, 1.25);
+    shadowLight.position.set(-0.9, 7.2, -2.4);
+    shadowLight.castShadow = true;
+    const shadowSize = window.innerWidth < MOBILE_BREAKPOINT ? 1024 : 2048;
+    shadowLight.shadow.mapSize.set(shadowSize, shadowSize);
+    shadowLight.shadow.camera.left = -1.5;
+    shadowLight.shadow.camera.right = 1.5;
+    shadowLight.shadow.camera.top = 1.5;
+    shadowLight.shadow.camera.bottom = -1.5;
+    shadowLight.shadow.camera.near = 2;
+    shadowLight.shadow.camera.far = 16;
+    shadowLight.shadow.bias = -0.0004;
+    shadowLight.shadow.normalBias = 0.012;
+    shadowLight.shadow.radius = 4;
+    this.scene.add(shadowLight);
 
     const sideLight = new THREE.DirectionalLight(0xf6dfb8, 1.35);
     sideLight.position.set(5.2, 3.0, -2.8);
@@ -477,7 +497,7 @@ export class LegalStageScene {
           depth: T.depth,
           curveSegments: this.isMobile ? 3 : 4,
           bevelEnabled: true,
-          bevelThickness: T.depth * 0.3,
+          bevelThickness: T.depth * 0.35,
           bevelSize: T.size * 0.02,
           bevelSegments: 1,
         });
@@ -488,21 +508,26 @@ export class LegalStageScene {
         const fit = Math.min(1, T.maxWidth / width);
 
         const plane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0);
+        // Frente quase preta e fosca (lê bem sobre o bronze e sobre o fundo bege); só a borda é dourada
         const face = new THREE.MeshStandardMaterial({
           color: colors.face,
-          metalness: 0.55,
-          roughness: 0.42,
+          metalness: 0.1,
+          roughness: 0.62,
+          envMapIntensity: 0.35,
           clippingPlanes: [plane],
+          clipShadows: true,
         });
         const sides = new THREE.MeshStandardMaterial({
           color: colors.side,
           metalness: 0.9,
           roughness: 0.28,
           clippingPlanes: [plane],
+          clipShadows: true,
         });
         this.panTextMaterials.push(face, sides);
 
         const mesh = new THREE.Mesh(geo, [face, sides]);
+        mesh.castShadow = true;
         mesh.scale.setScalar(fit);
         const baseY = T.bottomY + (n - 1 - i) * T.lineGap;
         mesh.position.set(0, baseY, T.z);
@@ -514,8 +539,8 @@ export class LegalStageScene {
       this.panTextGroups.push(group);
     };
 
-    build('left', this.leftPanNode, this.panTextContent.left, { face: '#4a3420', side: '#a5824f' });
-    build('right', this.rightPanNode, this.panTextContent.right, { face: '#3b2c1b', side: '#d2ad6c' });
+    build('left', this.leftPanNode, this.panTextContent.left, { face: '#17130f', side: '#c9a465' });
+    build('right', this.rightPanNode, this.panTextContent.right, { face: '#17130f', side: '#c9a465' });
   }
 
   // Escreve cada linha: o plano de corte anda da esquerda para a direita e a linha assenta de leve
@@ -771,6 +796,13 @@ export class LegalStageScene {
       const hang = new THREE.Vector3();
       this.leftPanNode.getWorldPosition(hang);
       this.panDrop = (hang.y - aimY) / (this.baseModelScale || 1);
+    }
+
+    // As bacias recebem a sombra das letras
+    for (const node of [this.leftPanNode, this.rightPanNode]) {
+      node?.traverse((child) => {
+        if (child.isMesh && /Bowl/i.test(child.name)) child.receiveShadow = true;
+      });
     }
 
     this.modelRoot = wrapper;

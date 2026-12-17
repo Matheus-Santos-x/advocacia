@@ -114,16 +114,17 @@ export const STAGE_MODEL = {
   // Letras 3D em cima dos pratos, em unidades do próprio prato (a bacia fica em y ≈ -1,0 e tem 0,84 de largura)
   panText: {
     size: 0.085, // altura da letra
-    depth: 0.022, // espessura (relevo)
+    depth: 0.012, // espessura: chapinha fina, só para ter volume e sombra
     lineGap: 0.125, // distância entre as linhas
-    bottomY: -0.97, // linha de baixo, logo acima da bacia
-    z: 0.3, // na frente das correntes
-    maxWidth: 0.8, // linha mais larga que isso encolhe para caber no prato
+    bottomY: -0.99, // linha de baixo apoiada dentro da bacia
+    z: 0.12, // dentro da bacia, um pouco à frente do centro (a sombra cai no bronze)
+    maxWidth: 0.74, // linha mais larga que isso encolhe para caber no prato
   },
 };
 
 // Sequência de takes (o scroll comanda tudo):
-// 0 abertura → 1 close no prato da esquerda → 2 close no prato da direita → 3 balança inteira em equilíbrio
+// 0 abertura → 1 close no prato da esquerda → 2 close no prato da direita → 3 balança inteira em equilíbrio (de cima)
+// → 4 saída: a câmera desce e olha de baixo enquanto os cards sobem por cima
 // - focus: -1 prato da esquerda · 1 prato da direita · focusWeight: 0 centro da balança, 1 o prato
 // - radius / camY: distância e altura da câmera em volta do ponto mirado
 export const STAGE_POSES = [
@@ -135,20 +136,27 @@ export const STAGE_POSES = [
   {
     // Close no prato da esquerda: os problemas se escrevem e o prato desce
     id: 'take-prato-esquerdo',
-    desktop: { azimuthDeg: -8, radius: 2.6, camY: 0.12, modelX: 0.62, modelY: 0, scale: 1, tiltDeg: 0, focus: -1, focusWeight: 1 },
-    mobile: { azimuthDeg: -6, radius: 2.3, camY: 0.08, modelX: 0, modelY: -0.06, scale: 1, tiltDeg: 0, focus: -1, focusWeight: 1 },
+    desktop: { azimuthDeg: -8, radius: 2.6, camY: 0.55, modelX: 0.62, modelY: 0, scale: 1, tiltDeg: 0, focus: -1, focusWeight: 1 },
+    mobile: { azimuthDeg: -6, radius: 2.3, camY: 0.55, modelX: 0, modelY: -0.06, scale: 1, tiltDeg: 0, focus: -1, focusWeight: 1 },
   },
   {
     // A câmera desliza (sem tirar o zoom) até o prato da direita: as soluções se escrevem
     id: 'take-prato-direito',
-    desktop: { azimuthDeg: 8, radius: 2.6, camY: 0.12, modelX: -0.62, modelY: 0, scale: 1, tiltDeg: 0, focus: 1, focusWeight: 1 },
-    mobile: { azimuthDeg: 6, radius: 2.3, camY: 0.08, modelX: 0, modelY: -0.06, scale: 1, tiltDeg: 0, focus: 1, focusWeight: 1 },
+    desktop: { azimuthDeg: 8, radius: 2.6, camY: 0.55, modelX: -0.62, modelY: 0, scale: 1, tiltDeg: 0, focus: 1, focusWeight: 1 },
+    mobile: { azimuthDeg: 6, radius: 2.3, camY: 0.55, modelX: 0, modelY: -0.06, scale: 1, tiltDeg: 0, focus: 1, focusWeight: 1 },
   },
   {
-    // Abre na balança inteira; ela se mexe e fica em equilíbrio com as letras nos dois pratos
+    // Abre na balança inteira, vista de cima (aparecem as sombras das letras); ela se mexe e equilibra
     id: 'take-equilibrio',
-    desktop: { azimuthDeg: 0, radius: 6.4, camY: 0.3, modelX: 0, modelY: 0.55, scale: 1, tiltDeg: 0, focus: 1, focusWeight: 0 },
-    mobile: { azimuthDeg: 0, radius: 5.0, camY: 0.28, modelX: 0, modelY: 0.02, scale: 1, tiltDeg: 0, focus: 1, focusWeight: 0 },
+    desktop: { azimuthDeg: 0, radius: 6.4, camY: 1.5, modelX: 0, modelY: 0.55, scale: 1, tiltDeg: 0, focus: 1, focusWeight: 0 },
+    mobile: { azimuthDeg: 0, radius: 5.0, camY: 1.2, modelX: 0, modelY: 0.02, scale: 1, tiltDeg: 0, focus: 1, focusWeight: 0 },
+  },
+  {
+    // Saída: enquanto os cards sobem, a câmera desce e olha a balança de baixo, girando de leve;
+    // a balança sobe na metade da velocidade da página (parallax) e os cards a alcançam
+    id: 'saida-de-baixo',
+    desktop: { azimuthDeg: 14, radius: 6.0, camY: -0.7, modelX: 0, modelY: 3.9, scale: 1, tiltDeg: 0, focus: 1, focusWeight: 0 },
+    mobile: { azimuthDeg: 12, radius: 4.8, camY: -0.6, modelX: 0, modelY: 0.34, scale: 1, tiltDeg: 0, focus: 1, focusWeight: 0 },
   },
 ];
 
