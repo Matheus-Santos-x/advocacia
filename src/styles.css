@@ -1523,8 +1523,8 @@ button:focus-visible {
     animation: none;
   }
 
+  /* Só o que se mexe sozinho é cortado; entradas ligadas ao scroll (reveal-block, takes) continuam */
   .hero-word,
-.reveal-block,
 .btn,
 .faq-panel,
 .faq-panel-inner,

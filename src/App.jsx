@@ -90,8 +90,10 @@ function revealWords(entry, local, mode) {
   const n = words.length;
   const overlap = 2.2;
   for (let i = 0; i < n; i++) {
+    // Curva: cada palavra acelera e freia suave (easeOutCubic), sem entrar em velocidade constante
     const raw = clamp01((local * (n + overlap) - i) / overlap);
-    const r = Math.round(raw * 100) / 100;
+    const eased = 1 - Math.pow(1 - raw, 3);
+    const r = Math.round(eased * 100) / 100;
     if (cache[i] === r) continue;
     cache[i] = r;
     const el = words[i];
@@ -182,7 +184,8 @@ export default function App() {
       // Progresso das animações usa o scroll suavizado (no celular segue o dedo com inércia, como o Lenis no PC)
       const scrollY = getSmoothScrollY();
       const isMobile = window.innerWidth < MOBILE_BREAKPOINT;
-      const wordMode = reducedMotion ? 'none' : isMobile ? 'lite' : 'full';
+      // Com "reduzir movimento" as palavras ainda entram (é a pessoa rolando), só sem desfoque
+      const wordMode = reducedMotion || isMobile ? 'lite' : 'full';
       const takesEl = takesRef.current;
       const stickyEl = takesStickyRef.current;
       if (immediate || !layout.valid) measureLayout();
@@ -409,18 +412,20 @@ export default function App() {
 
   // Animações GSAP (com gsap.context + cleanup para React StrictMode e Regra 02 lagSmoothing)
   useEffect(() => {
+    // "Reduzir movimento" (muitos Android ligam sozinho na economia de bateria): as entradas ligadas ao
+    // scroll continuam (é a pessoa rolando); só a entrada automática do título e os desfoques saem.
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reducedMotion || !rootRef.current) return undefined;
+    if (!rootRef.current) return undefined;
 
     let raf1 = 0;
     let raf2 = 0;
     let safetyTimer = 0;
     // Celular: mesmos movimentos, mas sem filter: blur (pesa na GPU de celular e deixa o scroll duro)
-    const lite = window.innerWidth < MOBILE_BREAKPOINT;
+    const lite = reducedMotion || window.innerWidth < MOBILE_BREAKPOINT;
     const soft = (px) => (lite ? {} : { filter: `blur(${px}px)` });
 
     const ctx = gsap.context(() => {
-      const words = rootRef.current?.querySelectorAll('.hero-word');
+      const words = reducedMotion ? null : rootRef.current?.querySelectorAll('.hero-word');
       if (words?.length) {
         // Estado inicial síncrono evita flicker de 2 frames antes da entrada
         gsap.set(words, { opacity: 0, y: 12, filter: 'blur(4px)' });

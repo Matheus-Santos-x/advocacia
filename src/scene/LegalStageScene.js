@@ -16,12 +16,18 @@ const smoothstep = (t) => {
 
 const easeOutCubic = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
 const lerp = (a, b, t) => a + (b - a) * t;
-const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
-const dampAngle = (a, b, k, dt) => {
-  let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
-  if (diff < -Math.PI) diff += Math.PI * 2;
-  return a + diff * (1 - Math.exp(-k * dt));
-};
+const easeInOutSine = (t) => -(Math.cos(Math.PI * Math.max(0, Math.min(1, t))) - 1) / 2;
+const easeOutQuint = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 5);
+
+// Mola criticamente amortecida: acelera suave E freia suave, sem quicar.
+// O damp exponencial arranca na velocidade máxima (o "tranco" no começo de cada movimento);
+// a mola começa parada e ganha velocidade, como uma câmera de verdade num trilho.
+function springStep(cur, vel, target, omega, dt) {
+  const x = cur - target;
+  const e = Math.exp(-omega * dt);
+  const temp = (vel + omega * x) * dt;
+  return [target + (x + temp) * e, (vel - omega * temp) * e];
+}
 
 // Desfoque de movimento leve: soma 9 amostras ao longo do deslocamento de cada pixel na tela.
 // O deslocamento vem da câmera (translação + zoom), calculado a cada quadro. Só roda quando a câmera anda.
@@ -98,7 +104,11 @@ export class LegalStageScene {
     this.lastTime = performance.now();
 
     this.isMobile = window.innerWidth < MOBILE_BREAKPOINT;
-    this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // "Reduzir movimento" do aparelho (muitos Android ligam sozinhos na economia de bateria):
+    // corta só o que se mexe SOZINHO (respiração, órbita parada, entrada deslizando).
+    // O que acontece porque a pessoa rolou (câmera, letras se escrevendo, borrão) continua igual.
+    this.calmMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.camVel = {};
 
     // ?q=0..3 força um nível (para testar); sem ele, celular começa no 2 e computador no 3
     const params = new URLSearchParams(window.location.search);
@@ -301,7 +311,7 @@ export class LegalStageScene {
 
   // Calcula o borrão deste quadro a partir do movimento da câmera (normalizado para 60 quadros/s)
   measureMotionBlur(dt) {
-    if (this.reducedMotion || !QUALITY_LEVELS[this.qualityLevel].blur || !this.leftPanNode || !this.rightPanNode) {
+    if (!QUALITY_LEVELS[this.qualityLevel].blur || !this.leftPanNode || !this.rightPanNode) {
       this.blurZoom = 0;
       this.blurShift.set(0, 0);
       return false;
@@ -523,8 +533,9 @@ export class LegalStageScene {
     this.progress = progress;
     this.computeTargetState(progress);
 
-    if (immediate || this.reducedMotion) {
+    if (immediate) {
       this.currentState = { ...this.targetState, tiltRad: this.targetState.tiltRad + this.tiltBiasRad };
+      this.camVel = {};
       this.beamAngle = this.currentState.tiltRad;
       this.prevBeamAngle = this.beamAngle;
       this.panSwingAngle = 0;
@@ -653,16 +664,17 @@ export class LegalStageScene {
           continue;
         }
         line.mesh.visible = true;
-        const settle = this.reducedMotion ? 0 : (1 - easeOutCubic(r)) * T.size * 0.6;
+        // A linha desce assentando com curva longa (quint) enquanto a escrita corre com seno (sem arranque seco)
+        const settle = (1 - easeOutQuint(r)) * T.size * 0.7;
         line.mesh.position.y = line.baseY + settle;
         line.mesh.updateMatrixWorld(true);
 
-        if (r >= 0.999 || this.reducedMotion) {
+        if (r >= 0.999) {
           line.plane.set(this.tmpVecA.set(-1, 0, 0), 1e6);
           continue;
         }
         // Corte em x (coordenadas da geometria): avança da borda esquerda até passar da direita
-        const cutX = -line.geoHalfW + (line.geoHalfW * 2 + T.size * 0.4) * r;
+        const cutX = -line.geoHalfW + (line.geoHalfW * 2 + T.size * 0.4) * easeInOutSine(r);
         const point = this.tmpVecA.set(cutX, 0, 0).applyMatrix4(line.mesh.matrixWorld);
         const normal = this.tmpVecB.setFromMatrixColumn(line.mesh.matrixWorld, 0).normalize().negate();
         line.plane.setFromNormalAndCoplanarPoint(normal, point);
@@ -907,8 +919,8 @@ export class LegalStageScene {
 
     // Regra 02: surge esmaecendo em 0,6s apenas depois de carregado (sem artefato de z-sorting!)
     this.isModelReady = true;
-    this.appearProgress = this.reducedMotion ? 1 : 0;
-    this.entryProgress = this.reducedMotion ? 1 : 0;
+    this.appearProgress = 0;
+    this.entryProgress = this.calmMotion ? 1 : 0;
     this.appliedCanvasOpacity = -1;
     this.applyArticulation();
     this.applyCameraFrame();
@@ -945,7 +957,7 @@ export class LegalStageScene {
 
     const slideInFrac = (1 - easeOutCubic(this.entryProgress)) * (this.isMobile ? 0.14 : 0.22);
 
-    const aliveAmp = this.reducedMotion ? 0 : 1;
+    const aliveAmp = this.calmMotion ? 0 : 1;
     const circleX = Math.cos(nowMs * 0.00105) * 0.036 * aliveAmp;
     const circleY = Math.sin(nowMs * 0.00145) * 0.042 * aliveAmp;
     const orbitBreath = Math.sin(nowMs * 0.00075) * 0.03 * aliveAmp;
@@ -1024,31 +1036,48 @@ export class LegalStageScene {
       if (this.inspectMode) {
         this.controls.update();
       } else {
-        const k = this.reducedMotion ? 60 : 7.0;
-        this.currentState.azimuthRad = dampAngle(this.currentState.azimuthRad, this.targetState.azimuthRad, k, dt);
-        this.currentState.radius = damp(this.currentState.radius, this.targetState.radius, k, dt);
-        this.currentState.camY = damp(this.currentState.camY, this.targetState.camY, k, dt);
-        this.currentState.screenXFrac = damp(this.currentState.screenXFrac, this.targetState.screenXFrac, k, dt);
-        this.currentState.screenYFrac = damp(this.currentState.screenYFrac, this.targetState.screenYFrac, k, dt);
-        this.currentState.scale = damp(this.currentState.scale, this.targetState.scale, k, dt);
-        this.currentState.focus = damp(this.currentState.focus, this.targetState.focus, k, dt);
-        this.currentState.focusWeight = damp(this.currentState.focusWeight, this.targetState.focusWeight, k, dt);
-        this.currentState.tiltRad = damp(this.currentState.tiltRad, this.targetState.tiltRad + this.tiltBiasRad, 5.5, dt);
+        // Câmera e balança em molas (ω maior = mais grudado no scroll). Passos de no máx. 1/60 s
+        // para a mola ficar estável mesmo quando o celular perde quadros.
+        const cs = this.currentState;
+        const ts = this.targetState;
+        const vel = this.camVel;
+        let azTarget = ts.azimuthRad;
+        while (azTarget - cs.azimuthRad > Math.PI) azTarget -= Math.PI * 2;
+        while (azTarget - cs.azimuthRad < -Math.PI) azTarget += Math.PI * 2;
+        const goals = {
+          azimuthRad: [azTarget, 8.5],
+          radius: [ts.radius, 8.5],
+          camY: [ts.camY, 8.5],
+          screenXFrac: [ts.screenXFrac, 8.5],
+          screenYFrac: [ts.screenYFrac, 8.5],
+          scale: [ts.scale, 8.5],
+          focus: [ts.focus, 8.5],
+          focusWeight: [ts.focusWeight, 8.5],
+          tiltRad: [ts.tiltRad + this.tiltBiasRad, 6.5],
+        };
+        let remaining = dt;
+        while (remaining > 1e-5) {
+          const h = Math.min(remaining, 1 / 60);
+          remaining -= h;
+          for (const key in goals) {
+            const [goal, omega] = goals[key];
+            const [x, v] = springStep(cs[key], vel[key] || 0, goal, omega, h);
+            cs[key] = x;
+            vel[key] = v;
+          }
+        }
 
-        const breathTilt = this.reducedMotion ? 0 : Math.sin(now * 0.00125) * 0.018;
+        const breathTilt = this.calmMotion ? 0 : Math.sin(now * 0.00125) * 0.018;
         this.prevBeamAngle = this.beamAngle;
         this.beamAngle = this.currentState.tiltRad + breathTilt;
 
-        if (!this.reducedMotion) {
+        {
           const beamVel = (this.beamAngle - this.prevBeamAngle) / dt;
           const stiffness = 26;
           const damping = 4.6;
           const accel = -stiffness * this.panSwingAngle - damping * this.panSwingVel + beamVel * 0.55;
           this.panSwingVel += accel * dt;
           this.panSwingAngle = Math.max(-0.14, Math.min(0.14, this.panSwingAngle + this.panSwingVel * dt));
-        } else {
-          this.panSwingAngle = 0;
-          this.panSwingVel = 0;
         }
 
         this.applyArticulation();

@@ -11,10 +11,9 @@ const listeners = new Set();
 let current = null;
 let raf = 0;
 let last = 0;
-let reduced = false;
 
 const realY = () => window.scrollY || window.pageYOffset || 0;
-const smoothingOn = () => !reduced && window.innerWidth < MOBILE_BREAKPOINT;
+const smoothingOn = () => window.innerWidth < MOBILE_BREAKPOINT;
 
 function notify() {
   listeners.forEach((fn) => fn(current));
@@ -37,7 +36,7 @@ function tick(now) {
 
 function kick() {
   if (!smoothingOn()) {
-    // Computador / reduzir movimento: valor real, na hora
+    // Computador: valor real, na hora (o Lenis já suaviza a roda do mouse)
     current = realY();
     notify();
     return;
@@ -52,7 +51,6 @@ let installed = false;
 function install() {
   if (installed || typeof window === 'undefined') return;
   installed = true;
-  reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   window.addEventListener('scroll', kick, { passive: true });
 }
 
