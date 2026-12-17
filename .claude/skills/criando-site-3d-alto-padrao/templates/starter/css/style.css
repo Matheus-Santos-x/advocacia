@@ -1,0 +1,195 @@
+/* ===================== TOKENS (troque aqui) ===================== */
+:root {
+  --bg: #060a12;  --surface: #0f172a;  --text: #f4f7fb;  --muted: #9aa7bd;
+  --accent: #fb5610;  --accent-2: #ffdc21;  --cool: #4b6bff;
+  --line: rgba(255,255,255,.12);  --glass: rgba(20,30,48,.55);
+  --grad-brand: linear-gradient(90deg, var(--accent), var(--accent-2));
+
+  --font-display: 'Anton', 'Impact', sans-serif;
+  --font-body: 'Manrope', system-ui, sans-serif;
+  --fs-hero: clamp(3rem, 1rem + 7vw, 7rem);
+  --fs-h2: clamp(2rem, 1rem + 3.4vw, 4rem);
+  --fs-body: clamp(1rem, .95rem + .2vw, 1.0625rem);
+
+  --container: 1180px;  --gutter: clamp(20px, 4vw, 48px);
+  --section-y: clamp(90px, 10vw, 140px);
+  --r-sm: 12px;  --r-lg: 20px;  --r-pill: 999px;
+
+  /* Respiro (references/regras-pc-e-celular.md, seção 12): botão nunca encosta na informação que decide */
+  --respiro-cta: 40px;  --margem-celular: 22px;
+
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --t-fast: .18s;  --t-mid: .42s;
+}
+
+/* ===================== BASE ===================== */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 var(--fs-body)/1.6 var(--font-body); overflow-x: clip; }
+a { color: inherit; text-decoration: none; }
+img { max-width: 100%; display: block; }
+code { font-size: .9em; padding: .1em .35em; border-radius: 6px; background: rgba(255,255,255,.08); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.container { width: min(var(--container), 100% - var(--gutter) * 2); margin-inline: auto; }
+.section { position: relative; padding-block: var(--section-y); }
+.eyebrow { margin: 0 0 14px; font-size: .78rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+.h2 { margin: 0 0 18px; font: 400 var(--fs-h2)/1 var(--font-display); letter-spacing: -.005em; text-transform: uppercase; }
+em { font-style: normal; background: var(--grad-brand); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* ===================== PALCO 3D ===================== */
+.stage-canvas { position: fixed; inset: 0; width: 100vw; height: 100lvh; z-index: 0; pointer-events: none; }
+main { position: relative; z-index: 1; }
+
+/* ===================== HEADER (E15) ===================== */
+.site-header {
+  position: fixed; z-index: 50; inset: 12px 12px auto; display: flex; align-items: center; gap: 24px;
+  padding: 10px 10px 10px 22px; border-radius: var(--r-pill); border: 1px solid transparent;
+  transition: transform .35s var(--ease-out), background .35s, border-color .35s;
+}
+.site-header.is-solid { background: var(--glass); border-color: var(--line); backdrop-filter: blur(18px) saturate(160%); }
+.site-header.is-hidden { transform: translateY(-140%); }
+.brand { font: 400 1.25rem/1 var(--font-display); letter-spacing: .04em; }
+.nav { display: flex; gap: 22px; margin-left: auto; font-size: .92rem; color: var(--muted); }
+.nav a:hover { color: var(--text); }
+@media (max-width: 760px) { .nav { display: none; } .site-header .btn-glass { margin-left: auto; } }
+
+/* ===================== BOTÕES (E3, E16) ===================== */
+.btn-glass, .btn-solid {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: .6em;
+  min-height: 48px; padding: 14px 28px; border-radius: var(--r-pill); font-weight: 800; font-size: .95rem;
+  transition: transform var(--t-fast) var(--ease-out), background var(--t-mid);
+}
+.btn-sm { min-height: 40px; padding: 10px 18px; font-size: .85rem; }
+.btn-glass { color: #fff; background: rgba(255,255,255,.08); backdrop-filter: blur(30px) saturate(160%); }
+.btn-glass::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(135deg, rgba(255,255,255,.65), rgba(255,255,255,.06) 40%, rgba(255,255,255,.35));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.btn-glass:hover { background: rgba(255,255,255,.14); transform: translateY(-1px); }
+.btn-solid { color: #160a04; background: var(--grad-brand); }
+.btn-solid:hover { transform: translateY(-1px) scale(1.02); }
+.btn-ripple::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 2px solid var(--accent); animation: ripple 1.6s ease-in-out infinite; pointer-events: none; }
+@keyframes ripple { from { opacity: 1; transform: scale(1.04); } to { opacity: 0; transform: scale(1.45); } }
+
+/* ===================== HERO ===================== */
+.hero { position: relative; min-height: 100svh; display: grid; align-items: center; padding-block: 120px 80px; overflow: hidden; }
+.hero__inner { position: relative; }
+.hero__title { margin: 0 0 22px; font: 400 var(--fs-hero)/.92 var(--font-display); text-transform: uppercase; letter-spacing: -.01em; max-width: 11ch; }
+.line { display: block; overflow: hidden; padding-bottom: .04em; }
+.line > span { display: inline-block; }
+.hero__sub { max-width: 46ch; margin: 0 0 30px; color: var(--muted); }
+.hero__cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: var(--respiro-cta); }
+.contact__inner .btn-solid { margin-top: var(--respiro-cta); }
+@media (max-width: 899px) {
+  /* celular: o 3D fica no terço de cima; o texto desce */
+  .hero { align-items: end; padding-bottom: 9svh; }
+}
+
+/* E11: bolhas de luz */
+.blobs { position: absolute; inset: 0; overflow: hidden; z-index: -1; pointer-events: none; }
+.blobs::before, .blobs::after { content: ""; position: absolute; width: 46vw; aspect-ratio: 1; border-radius: 50%; filter: blur(90px); opacity: .35; animation: drift 18s ease-in-out infinite alternate; }
+.blobs::before { background: var(--accent); top: -14%; left: -12%; }
+.blobs::after { background: var(--cool); bottom: -14%; right: -12%; animation-delay: -9s; }
+@keyframes drift { to { transform: translate(8vw, 6vh) scale(1.15); } }
+
+/* ===================== CAPÍTULOS ===================== */
+.chapter { min-height: 110svh; display: grid; align-items: center; padding-block: 80px; }
+.chapter__inner { display: grid; }
+.chapter--right .chapter__inner > * { margin-left: auto; max-width: 30rem; }
+.chapter--left .chapter__inner > * { max-width: 30rem; }
+.chapter__body { color: var(--muted); max-width: 40ch; }
+.paint-text { font-size: clamp(1.25rem, 1rem + 1vw, 1.75rem); line-height: 1.35; font-weight: 600; }
+@media (max-width: 899px) {
+  /* celular: texto embaixo, 3D em cima, caixa de vidro para ler */
+  .chapter { align-items: end; padding-bottom: 14svh; }
+  .chapter__inner { padding: 22px; border-radius: var(--r-lg); background: rgba(6,10,18,.55); backdrop-filter: blur(14px); border: 1px solid var(--line); }
+  .chapter--right .chapter__inner > *, .chapter--left .chapter__inner > * { margin-left: 0; max-width: none; }
+}
+
+/* ===================== CARDS (E1) ===================== */
+.cards-section { background: linear-gradient(180deg, transparent, rgba(6,10,18,.92) 18%); }
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 34px; }
+@media (max-width: 899px) { .cards { grid-template-columns: 1fr; } }
+.glow-card {
+  position: relative; isolation: isolate; padding: 28px; border-radius: var(--r-lg); min-height: 220px;
+  background: rgba(20,24,36,.6); border: 1px solid var(--line); backdrop-filter: blur(28px) saturate(160%);
+  --mx: 50%; --my: 50%; --o: 0;
+}
+.glow-card::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; z-index: -1; pointer-events: none;
+  background: radial-gradient(420px circle at var(--mx) var(--my), rgba(255,255,255,.12), transparent 45%);
+  opacity: var(--o); transition: opacity .35s var(--ease-out);
+}
+.glow-card::after {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1.5px; pointer-events: none;
+  background: radial-gradient(240px circle at var(--mx) var(--my), #fff, rgba(140,170,255,.55) 30%, transparent 62%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  opacity: var(--o); transition: opacity .35s var(--ease-out);
+}
+.glow-card h3 { margin: 18px 0 8px; font-size: 1.35rem; }
+.glow-card p { margin: 0; color: var(--muted); }
+.glow-card__n { font: 400 .95rem/1 var(--font-display); color: var(--accent); letter-spacing: .1em; }
+
+/* ===================== HISTÓRIA PRESA (E19 + E21) ===================== */
+.story { position: relative; background: var(--bg); }
+.story__stage {
+  --bg: #d50f25; --ink: #fff; --accent: #ffd21f;
+  position: relative; height: 100svh; overflow: hidden; display: grid; place-items: center;
+  background: var(--bg); color: var(--ink);
+}
+.story__title {
+  grid-area: 1 / 1; z-index: 2; margin: 0; text-align: center; text-transform: uppercase;
+  font: 400 clamp(3.4rem, 15vw, 10.5rem)/.9 var(--font-display); letter-spacing: -.01em;
+}
+.story__title em { background: none; color: var(--accent); }
+.story__obj {
+  grid-area: 1 / 1; z-index: 3; width: min(34vw, 220px); aspect-ratio: 3 / 4; border-radius: 28px;
+  box-shadow: 0 40px 80px -30px rgba(0,0,0,.55);
+}
+@media (min-width: 900px) { .story__obj { width: min(17vw, 280px); } }   /* cobre só o meio da frase */
+/* objetos de exemplo: troque por <img src="produto.webp"> recortado */
+.story__obj[data-obj="0"] { background: linear-gradient(160deg, #ff4b5c, #7a0614); border: 6px solid #ffd21f; }
+.story__obj[data-obj="1"] { border-radius: 50% 50% 46% 46%; background: radial-gradient(circle at 35% 30%, #fff, #e7dccb 60%, #b9a88d); }
+.story__obj[data-obj="2"] { border-radius: 24px 24px 60px 60px; background: linear-gradient(180deg, #ff2a3d, #9b0f1c); }
+.story__obj[data-obj="3"] { aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #3b1c10 45%, #fff 46% 60%, transparent 61%); box-shadow: none; }
+.particles { position: absolute; inset: 0; pointer-events: none; }
+.particle { position: absolute; display: block; aspect-ratio: 1.4; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #8a5a3c, #3b2115); }
+
+/* sem GSAP ou com movimento reduzido: cenas uma embaixo da outra */
+.story--static .story__stage { height: auto; display: block; padding: 80px var(--gutter); text-align: center; }
+.story--static .story__title { position: static; margin: 0 auto 48px; }
+.story--static .story__obj, .story--static .particles { display: none; }
+
+/* ===================== FAIXA (E10) ===================== */
+.marquee { position: relative; z-index: 1; overflow: hidden; padding-block: 18px; background: var(--accent); color: #160a04;
+  mask: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+.marquee__track { display: flex; width: max-content; will-change: transform; font: 400 clamp(1.4rem, 1rem + 1.6vw, 2.4rem)/1 var(--font-display); }
+.marquee__group { display: flex; align-items: center; gap: 24px; padding-right: 24px; flex-shrink: 0; }
+/* sem animation aqui: quem move é o js/faixa-viva.js */
+
+/* ===================== CONTATO ===================== */
+.contact { overflow: hidden; background: var(--bg); padding-bottom: 0; }
+.contact__inner { text-align: center; display: grid; justify-items: center; padding-bottom: 60px; }
+
+/* ===================== BLUR GRADUAL (E2) ===================== */
+.gradual-blur { position: fixed; inset: auto 0 0 0; height: 7rem; pointer-events: none; z-index: 40; }
+.gradual-blur span { position: absolute; inset: 0; }
+.gradual-blur span:nth-child(1) { backdrop-filter: blur(.17rem); mask: linear-gradient(to bottom, transparent 0%, #000 20%, #000 40%, transparent 60%); }
+.gradual-blur span:nth-child(2) { backdrop-filter: blur(.33rem); mask: linear-gradient(to bottom, transparent 20%, #000 40%, #000 60%, transparent 80%); }
+.gradual-blur span:nth-child(3) { backdrop-filter: blur(.75rem); mask: linear-gradient(to bottom, transparent 40%, #000 60%, #000 80%, transparent 100%); }
+.gradual-blur span:nth-child(4) { backdrop-filter: blur(1.5rem); mask: linear-gradient(to bottom, transparent 60%, #000 80%); }
+.gradual-blur span:nth-child(5) { backdrop-filter: blur(2rem); mask: linear-gradient(to bottom, transparent 80%, #000 100%); }
+@media (max-width: 760px) { .gradual-blur { height: 4.5rem; } .gradual-blur span:nth-child(n+4) { display: none; } }
+
+/* ===================== MOVIMENTO REDUZIDO ===================== */
+/* Corta só o que anda SOZINHO (animações e transições CSS). O que acontece porque a pessoa rolou
+   (cena presa, 3D, faixa, textos) continua: muitos Android ligam isso na economia de bateria. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

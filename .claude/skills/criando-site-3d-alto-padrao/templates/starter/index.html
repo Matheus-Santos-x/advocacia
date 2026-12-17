@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Marca · Site 3D de alto padrão (starter)</title>
+  <meta name="description" content="Starter testado: Lenis + GSAP ScrollTrigger + Three.js, palco 3D fixo, história presa e efeitos de acabamento.">
+  <meta name="theme-color" content="#060a12">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- E15: menu some ao descer e volta ao subir -->
+  <header class="site-header">
+    <a class="brand" href="#topo">MARCA</a>
+    <nav class="nav">
+      <a href="#capitulos">Como funciona</a>
+      <a href="#historia">História</a>
+      <a href="#contato">Contato</a>
+    </nav>
+    <a class="btn-glass btn-sm" href="#contato">Falar agora</a>
+  </header>
+
+  <!-- palco 3D fixo e persistente (decorativo) -->
+  <canvas class="stage-canvas" aria-hidden="true"></canvas>
+
+  <main>
+    <!-- HERO -->
+    <section class="hero" id="topo" data-chapter="0">
+      <div class="blobs" aria-hidden="true"></div>
+      <div class="container hero__inner">
+        <p class="eyebrow" data-reveal>Starter testado · 3D + scroll</p>
+        <h1 class="hero__title" aria-label="Uma ideia contada pela rolagem">
+          <span class="line"><span>Uma ideia</span></span>
+          <span class="line"><span>contada pela <em>rolagem</em></span></span>
+        </h1>
+        <p class="hero__sub" data-reveal>Troque os textos, as cores do <code>:root</code> e o modelo 3D. O resto já funciona no celular e no PC.</p>
+        <div class="hero__cta" data-reveal>
+          <a class="btn-solid btn-ripple" href="#contato">Quero o meu</a>
+          <a class="btn-glass" href="#capitulos">Ver como funciona</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- CAPÍTULOS: o 3D anda de um lado para o outro (posições em js/stage.js → CHAPTERS) -->
+    <div id="capitulos">
+      <section class="chapter chapter--right" data-chapter="1">
+        <div class="container chapter__inner">
+          <p class="eyebrow" data-reveal>Capítulo 01</p>
+          <h2 class="h2" data-reveal>O objeto vai para a esquerda</h2>
+          <p class="paint-text" aria-label="Cada capítulo tem uma frase e um movimento. O modelo flutua atrás do texto e nunca é cortado no celular.">Cada capítulo tem uma frase e um movimento. O modelo flutua atrás do texto e nunca é cortado no celular.</p>
+        </div>
+      </section>
+      <section class="chapter chapter--left" data-chapter="2">
+        <div class="container chapter__inner">
+          <p class="eyebrow" data-reveal>Capítulo 02</p>
+          <h2 class="h2" data-reveal>E cruza para a direita</h2>
+          <p class="chapter__body" data-reveal>As posições do PC e do celular ficam numa tabela de dados. Mudar o caminho é mudar números, não código.</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- E1: cards com brilho que segue o dedo -->
+    <section class="section cards-section" id="beneficios">
+      <div class="container">
+        <p class="eyebrow" data-reveal>Benefícios</p>
+        <h2 class="h2" data-reveal>Passe o dedo nos cards</h2>
+        <div class="cards">
+          <article class="glow-card" data-reveal><span class="glow-card__n">01</span><h3>Rápido</h3><p>3D carrega depois do texto. Nada de tela branca.</p></article>
+          <article class="glow-card" data-reveal><span class="glow-card__n">02</span><h3>Celular primeiro</h3><p>Posições, textos e pins próprios para telas pequenas.</p></article>
+          <article class="glow-card" data-reveal><span class="glow-card__n">03</span><h3>Acessível</h3><p>Com movimento reduzido, tudo continua legível.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <!-- E19: história presa (cores e textos em js/main.js → SCENES) -->
+    <section class="story" id="historia">
+      <div class="story__stage">
+        <div class="particles" aria-hidden="true"></div>
+        <h2 class="story__title" data-scene="0">O PRODUTO<br><em>FORTE</em><br>DA MARCA</h2>
+        <h2 class="story__title" data-scene="1">DA ORIGEM<br><em>AO DETALHE</em></h2>
+        <h2 class="story__title" data-scene="2">A FORÇA<br>ENTRA AQUI</h2>
+        <h2 class="story__title" data-scene="3">ESSE É O<br><em>NOSSO FORTE</em></h2>
+        <div class="story__obj" data-obj="0"></div>
+        <div class="story__obj" data-obj="1"></div>
+        <div class="story__obj" data-obj="2"></div>
+        <div class="story__obj" data-obj="3"></div>
+      </div>
+    </section>
+
+    <!-- E10: faixa infinita (conteúdo duplicado) -->
+    <!--    Roda sempre e acelera/volta com o scroll (js/faixa-viva.js). Sem animação CSS: ela pararia
+            no Android com "remover animações". Dois grupos IGUAIS; o 2º com aria-hidden. -->
+    <div class="marquee" data-faixa data-segundos="26">
+      <div class="marquee__track">
+        <div class="marquee__group"><span>FORTE DA MARCA</span><i>✦</i><span>ALTO PADRÃO</span><i>✦</i><span>3D NO SCROLL</span><i>✦</i></div>
+        <div class="marquee__group" aria-hidden="true"><span>FORTE DA MARCA</span><i>✦</i><span>ALTO PADRÃO</span><i>✦</i><span>3D NO SCROLL</span><i>✦</i></div>
+      </div>
+    </div>
+
+    <!-- CONTATO (o nome gigante no rodapé foi reprovado pelo cliente: não use) -->
+    <section class="section contact" id="contato">
+      <div class="container contact__inner">
+        <p class="eyebrow" data-reveal>Contato</p>
+        <h2 class="h2" data-reveal>Vamos fazer o seu?</h2>
+        <p class="chapter__body" data-reveal>Chame no WhatsApp e mande o seu nicho, as cores e o produto.</p>
+        <a class="btn-solid btn-ripple" href="https://wa.me/5500000000000" data-reveal>Chamar no WhatsApp</a>
+      </div>
+    </section>
+  </main>
+
+  <!-- E2: blur gradual no rodapé da tela -->
+  <div class="gradual-blur" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+
+  <!-- bibliotecas (versões testadas) -->
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lenis@1.3.31/dist/lenis.min.js"></script>
+  <script src="js/main.js"></script>
+  <script type="importmap">
+  { "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.182.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.182.0/examples/jsm/" } }
+  </script>
+  <script type="module" src="js/stage.js"></script>
+  <script type="module">
+    import { iniciarFaixas } from './js/faixa-viva.js';
+    iniciarFaixas();
+  </script>
+</body>
+</html>
