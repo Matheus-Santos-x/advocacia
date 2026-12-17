@@ -1330,7 +1330,12 @@ button:focus-visible {
 
   /* Takes no celular: título em cima, prato com as letras 3D no meio, frase final embaixo */
   .takes-section {
-    height: 270svh;
+    height: 300svh;
+  }
+
+  /* Respiro lateral no celular (16px ficava apertado) */
+  .container {
+    width: min(var(--container), calc(100% - 44px));
   }
 
   /* Tela presa do tamanho da tela grande (igual ao canvas): o botão é posicionado pela altura visível (dvh),
@@ -1451,6 +1456,7 @@ button:focus-visible {
 
   .process-track {
     gap: 14px;
+    padding-inline: 22px;
   }
 
   .process-card {

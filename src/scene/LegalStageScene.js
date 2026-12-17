@@ -605,7 +605,7 @@ export class LegalStageScene {
           curveSegments: this.isMobile ? 3 : 4,
           bevelEnabled: true,
           bevelThickness: T.depth * 0.35,
-          bevelSize: T.size * 0.02,
+          bevelSize: T.size * 0.03,
           bevelSegments: 1,
         });
         geo.computeBoundingBox();
@@ -616,18 +616,22 @@ export class LegalStageScene {
 
         const plane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0);
         // Frente quase preta e fosca (lê bem sobre o bronze e sobre o fundo bege); só a borda é dourada
+        // Frente bem preta e pouco refletiva (o reflexo do ambiente clareava e misturava com o bronze)
         const face = new THREE.MeshStandardMaterial({
           color: colors.face,
-          metalness: 0.1,
-          roughness: 0.62,
-          envMapIntensity: 0.35,
+          metalness: 0.05,
+          roughness: 0.55,
+          envMapIntensity: 0.12,
           clippingPlanes: [plane],
           clipShadows: true,
         });
+        // Borda dourada clara com um leve brilho próprio: contorna cada letra contra o prato
         const sides = new THREE.MeshStandardMaterial({
           color: colors.side,
-          metalness: 0.9,
-          roughness: 0.28,
+          metalness: 0.85,
+          roughness: 0.22,
+          emissive: new THREE.Color('#6b4c18'),
+          emissiveIntensity: 0.45,
           clippingPlanes: [plane],
           clipShadows: true,
         });
@@ -646,8 +650,8 @@ export class LegalStageScene {
       this.panTextGroups.push(group);
     };
 
-    build('left', this.leftPanNode, this.panTextContent.left, { face: '#17130f', side: '#c9a465' });
-    build('right', this.rightPanNode, this.panTextContent.right, { face: '#17130f', side: '#c9a465' });
+    build('left', this.leftPanNode, this.panTextContent.left, { face: '#070605', side: '#ecc97c' });
+    build('right', this.rightPanNode, this.panTextContent.right, { face: '#070605', side: '#ecc97c' });
   }
 
   // Escreve cada linha: o plano de corte anda da esquerda para a direita e a linha assenta de leve
@@ -957,7 +961,8 @@ export class LegalStageScene {
 
     const slideInFrac = (1 - easeOutCubic(this.entryProgress)) * (this.isMobile ? 0.14 : 0.22);
 
-    const aliveAmp = this.calmMotion ? 0 : 1;
+    // Com "reduzir movimento" a balança ainda respira, só mais devagar e menor (nunca fica estática)
+    const aliveAmp = this.calmMotion ? 0.6 : 1;
     const circleX = Math.cos(nowMs * 0.00105) * 0.036 * aliveAmp;
     const circleY = Math.sin(nowMs * 0.00145) * 0.042 * aliveAmp;
     const orbitBreath = Math.sin(nowMs * 0.00075) * 0.03 * aliveAmp;
@@ -1067,7 +1072,7 @@ export class LegalStageScene {
           }
         }
 
-        const breathTilt = this.calmMotion ? 0 : Math.sin(now * 0.00125) * 0.018;
+        const breathTilt = Math.sin(now * 0.00125) * (this.calmMotion ? 0.011 : 0.018);
         this.prevBeamAngle = this.beamAngle;
         this.beamAngle = this.currentState.tiltRad + breathTilt;
 

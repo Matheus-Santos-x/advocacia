@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { PROCESS } from '../data/site.js';
+import { MOBILE_BREAKPOINT, PROCESS } from '../data/site.js';
 import { getSmoothScrollY, subscribeSmoothScroll } from '../lib/smoothScroll.js';
 
 // CENA 5 — COMO FUNCIONA: rolando para baixo, os 4 cards andam para o lado (galeria com encaixe).
@@ -27,7 +27,14 @@ export function ProcessSteps() {
     let absTop = 0;
 
     const measure = () => {
-      overflow = Math.max(0, track.scrollWidth - viewport.clientWidth);
+      // Celular: anda até o último card encostar na margem, como o primeiro (sem tira cortada do anterior).
+      // Computador: até o último card encostar na borda direita.
+      const first = cards[0];
+      const last = cards[n - 1];
+      overflow =
+        window.innerWidth < MOBILE_BREAKPOINT && first && last
+          ? Math.max(0, last.offsetLeft - first.offsetLeft)
+          : Math.max(0, track.scrollWidth - viewport.clientWidth);
       // Altura = tela presa + exatamente a distância que os cards precisam andar
       section.style.height = overflow > 0 ? `${sticky.offsetHeight + overflow}px` : '';
       absTop = section.getBoundingClientRect().top + (window.scrollY || 0);

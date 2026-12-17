@@ -75,6 +75,12 @@ const TAKES_TIMELINE = {
   finalWrite: [0.86, 0.97], // frase final + botão
 };
 
+// Celular: a mesma sequência termina em 86% da tela presa; os 14% finais seguram a vista inteira com
+// "Planeje hoje, receba o justo." antes dos cards subirem (a seção é mais alta no celular para compensar)
+const TAKES_TIMELINE_MOBILE = Object.fromEntries(
+  Object.entries(TAKES_TIMELINE).map(([key, [a, b]]) => [key, [a * 0.86, b * 0.86]])
+);
+
 // 0..1 por linha 3D: cada linha começa quando a anterior está na metade
 function panLineValues(local, count) {
   const overlap = 1.6;
@@ -249,7 +255,7 @@ export default function App() {
       if (takesEl && stickyEl) {
         const takesTop = layout.takesTop;
         const pinSpan = Math.max(1, takesH - stickyH);
-        const T = TAKES_TIMELINE;
+        const T = isMobile ? TAKES_TIMELINE_MOBILE : TAKES_TIMELINE;
 
         let progress;
         let u = 0;
@@ -298,7 +304,11 @@ export default function App() {
         // Na saída, os textos da seção somem antes de cruzar a balança
         // Some rápido e pelo scroll REAL: nada meio transparente subindo por baixo do cabeçalho
         const exitFade = 1 - segment(realScroll, pinEnd - stageHeight * 0.04, pinEnd + stageHeight * 0.1);
-        if (takeBlocks.final) setBlockFade(takeBlocks.final, exitFade);
+        // A frase final e o botão ficam no pé da tela: no celular só somem depois que os cards já subiram um pouco
+        const finalFade = isMobile
+          ? 1 - segment(realScroll, pinEnd + stageHeight * 0.14, pinEnd + stageHeight * 0.24)
+          : exitFade;
+        if (takeBlocks.final) setBlockFade(takeBlocks.final, finalFade);
         if (takeBlocks.right) setBlockFade(takeBlocks.right, exitFade);
       }
 
