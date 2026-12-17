@@ -82,8 +82,9 @@ function panLineValues(local, count) {
   return values;
 }
 
-// Revela as palavras de um bloco em sequência: cada palavra sai do desfoque, sobe e aparece
-function revealWords(entry, local, reducedMotion) {
+// Revela as palavras de um bloco em sequência: cada palavra sai do desfoque, sobe e aparece.
+// mode: 'full' (computador: desfoque + subida) · 'lite' (celular: só subida + opacidade, sem filter, que pesa na GPU) · 'none'
+function revealWords(entry, local, mode) {
   const { words, cache } = entry;
   const n = words.length;
   const overlap = 2.2;
@@ -94,9 +95,11 @@ function revealWords(entry, local, reducedMotion) {
     cache[i] = r;
     const el = words[i];
     el.style.opacity = r.toFixed(2);
-    if (reducedMotion || r >= 1) {
+    if (mode === 'none' || r >= 1) {
       el.style.filter = '';
       el.style.transform = '';
+    } else if (mode === 'lite') {
+      el.style.transform = `translate3d(0, ${((1 - r) * 0.5).toFixed(2)}em, 0)`;
     } else {
       el.style.filter = `blur(${((1 - r) * 10).toFixed(1)}px)`;
       el.style.transform = `translate3d(0, ${((1 - r) * 0.4).toFixed(2)}em, 0)`;
@@ -143,6 +146,9 @@ export default function App() {
       const words = Array.from(block.querySelectorAll('[data-w]'));
       takeBlocks[block.dataset.block] = { el: block, words, cache: new Array(words.length).fill(-1), fade: -1 };
     });
+    // O botão "Solicitar análise documental" tem tempo próprio: no celular fica preso no rodapé o tempo todo
+    const ctaEl = takesRef.current?.querySelector('[data-cta]');
+    const takeCta = ctaEl ? { el: ctaEl, words: [ctaEl], cache: [-1] } : null;
 
     const setBlockFade = (entry, value) => {
       const v = Math.round(value * 100) / 100;
@@ -153,15 +159,22 @@ export default function App() {
     };
 
     const syncStageFromDom = (immediate = false) => {
+      // Primeiro TODAS as leituras de layout, depois as escritas: misturar as duas força o navegador
+      // a recalcular a página no meio do quadro (no celular isso trava a animação)
       const stageHeight = canvas.clientHeight || 1;
       const scrollY = window.scrollY || window.pageYOffset || 0;
       const isMobile = window.innerWidth < MOBILE_BREAKPOINT;
+      const wordMode = reducedMotion ? 'none' : isMobile ? 'lite' : 'full';
       const takesEl = takesRef.current;
       const stickyEl = takesStickyRef.current;
+      const chaptersTop = chaptersRef.current ? chaptersRef.current.getBoundingClientRect().top : null;
+      const takesRectTop = takesEl ? takesEl.getBoundingClientRect().top : 0;
+      const takesH = takesEl ? takesEl.offsetHeight : 0;
+      const stickyH = stickyEl ? stickyEl.offsetHeight : 0;
 
       if (takesEl && stickyEl) {
-        const takesTop = takesEl.getBoundingClientRect().top + scrollY;
-        const pinSpan = Math.max(1, takesEl.offsetHeight - stickyEl.offsetHeight);
+        const takesTop = takesRectTop + scrollY;
+        const pinSpan = Math.max(1, takesH - stickyH);
         const T = TAKES_TIMELINE;
 
         let progress;
@@ -191,14 +204,22 @@ export default function App() {
         }
 
         if (takeBlocks.left) {
-          revealWords(takeBlocks.left, segment(u, T.leftTitle[0], T.leftTitle[1]), reducedMotion);
+          revealWords(takeBlocks.left, segment(u, T.leftTitle[0], T.leftTitle[1]), wordMode);
           setBlockFade(takeBlocks.left, 1 - segment(u, T.leftFade[0], T.leftFade[1]));
         }
         if (takeBlocks.right) {
-          revealWords(takeBlocks.right, segment(u, T.rightTitle[0], T.rightTitle[1]), reducedMotion);
+          revealWords(takeBlocks.right, segment(u, T.rightTitle[0], T.rightTitle[1]), wordMode);
         }
         if (takeBlocks.final) {
-          revealWords(takeBlocks.final, segment(u, T.finalWrite[0], T.finalWrite[1]), reducedMotion);
+          revealWords(takeBlocks.final, segment(u, T.finalWrite[0], T.finalWrite[1]), wordMode);
+        }
+        if (takeCta) {
+          // Celular: o botão chega junto com a tela presa e fica parado no rodapé até a seção subir.
+          // Computador: aparece no fim, junto com a frase final.
+          const ctaShow = isMobile
+            ? segment(scrollY, takesTop - stageHeight * 0.14, takesTop - stageHeight * 0.02)
+            : segment(u, T.finalWrite[0] + 0.05, T.finalWrite[1]);
+          revealWords(takeCta, ctaShow, isMobile ? 'none' : wordMode);
         }
         // Na saída, os textos da seção somem antes de cruzar a balança
         const exitFade = 1 - segment(scrollY, pinEnd, pinEnd + stageHeight * 0.22);
@@ -207,9 +228,8 @@ export default function App() {
       }
 
       // A balança fica atrás dos cards de atuação: some enquanto eles sobem por cima dela
-      if (chaptersRef.current && stage) {
-        const top = chaptersRef.current.getBoundingClientRect().top;
-        const vis = (top - stageHeight * 0.06) / Math.max(1, stageHeight * 0.3);
+      if (chaptersTop !== null && stage) {
+        const vis = (chaptersTop - stageHeight * 0.06) / Math.max(1, stageHeight * 0.3);
         stage.setSectionVisibility(vis);
       }
     };
@@ -233,6 +253,26 @@ export default function App() {
       if (new URLSearchParams(window.location.search).has('modelos')) window.__stage = stage;
       syncStageFromDom(true);
     });
+
+    // ?diag no link: mostra quadros por segundo, nível de qualidade e se o aparelho pede "reduzir movimento"
+    let diagTimer = 0;
+    let diagEl = null;
+    if (new URLSearchParams(window.location.search).has('diag')) {
+      diagEl = document.createElement('div');
+      diagEl.setAttribute('aria-hidden', 'true');
+      diagEl.style.cssText =
+        'position:fixed;left:8px;top:calc(env(safe-area-inset-top,0px) + 70px);z-index:99;padding:6px 9px;border-radius:8px;' +
+        'background:rgba(20,23,26,.82);color:#fff;font:600 11px/1.35 system-ui,sans-serif;pointer-events:none;white-space:pre';
+      document.body.appendChild(diagEl);
+      diagTimer = window.setInterval(() => {
+        const fps = stage?.perf?.fps || '…';
+        const q = stage ? stage.qualityLevel : '…';
+        diagEl.textContent =
+          `FPS ${fps} · qualidade ${q}/3\n` +
+          `reduzir movimento: ${reducedMotion ? 'LIGADO' : 'desligado'}\n` +
+          `tela ${window.innerWidth}×${window.innerHeight} · dpr ${window.devicePixelRatio}`;
+      }, 500);
+    }
 
     let lenis = null;
     let onTicker = null;
@@ -273,7 +313,17 @@ export default function App() {
     }
 
     const onNativeScroll = () => syncStageFromDom(false);
+    // No celular a barra do navegador some e volta durante a rolagem e dispara "resize" só de altura.
+    // Isso não muda o layout (seções em svh/lvh): não pode dar tranco na câmera nem recalcular o GSAP.
+    let lastResizeW = window.innerWidth;
     const onResize = () => {
+      const w = window.innerWidth;
+      const widthChanged = w !== lastResizeW;
+      lastResizeW = w;
+      if (!widthChanged && w < MOBILE_BREAKPOINT) {
+        syncStageFromDom(false);
+        return;
+      }
       syncStageFromDom(true);
       ScrollTrigger.refresh();
     };
@@ -326,6 +376,8 @@ export default function App() {
     document.addEventListener('click', handleAnchorClick);
 
     return () => {
+      window.clearInterval(diagTimer);
+      diagEl?.remove();
       document.removeEventListener('click', handleAnchorClick);
       if (!lenis) {
         window.removeEventListener('scroll', onNativeScroll);
@@ -349,6 +401,9 @@ export default function App() {
     let raf1 = 0;
     let raf2 = 0;
     let safetyTimer = 0;
+    // Celular: mesmos movimentos, mas sem filter: blur (pesa na GPU de celular e deixa o scroll duro)
+    const lite = window.innerWidth < MOBILE_BREAKPOINT;
+    const soft = (px) => (lite ? {} : { filter: `blur(${px}px)` });
 
     const ctx = gsap.context(() => {
       const words = rootRef.current?.querySelectorAll('.hero-word');
@@ -390,11 +445,11 @@ export default function App() {
       gsap.utils.toArray('.reveal-block').forEach((el) => {
         gsap.fromTo(
           el,
-          { opacity: 0, y: 26, filter: 'blur(6px)' },
+          { opacity: 0, y: 26, ...soft(6) },
           {
             opacity: 1,
             y: 0,
-            filter: 'blur(0px)',
+            ...soft(0),
             duration: 0.75,
             ease: 'power3.out',
             clearProps: 'filter,transform',
@@ -413,11 +468,11 @@ export default function App() {
         if (!words.length) return;
         gsap.fromTo(
           words,
-          { opacity: 0.12, yPercent: 45, filter: 'blur(6px)' },
+          { opacity: 0.12, yPercent: 45, ...soft(6) },
           {
             opacity: 1,
             yPercent: 0,
-            filter: 'blur(0px)',
+            ...soft(0),
             stagger: 0.08,
             ease: 'none',
             scrollTrigger: { trigger: title, start: 'top 92%', end: 'top 58%', scrub: 0.6 },
@@ -441,6 +496,28 @@ export default function App() {
           }
         );
       });
+
+      // Sem mouse (celular): a luz da borda dos cards percorre o card sozinha conforme a pessoa rola
+      if (window.matchMedia('(hover: none)').matches) {
+        gsap.utils.toArray('.glow-card').forEach((card) => {
+          gsap.fromTo(
+            card,
+            { '--mx': '12%', '--my': '0%' },
+            {
+              '--mx': '88%',
+              '--my': '100%',
+              ease: 'none',
+              scrollTrigger: {
+                trigger: card,
+                start: 'top 85%',
+                end: 'bottom 30%',
+                scrub: 0.5,
+                toggleClass: 'is-glow-active',
+              },
+            }
+          );
+        });
+      }
     }, rootRef);
 
     return () => {

@@ -76,6 +76,19 @@ function disposeObject(root) {
   });
 }
 
+// Níveis de qualidade da cena. O celular começa no 2; se o aparelho não segurar a animação fluida,
+// a cena desce de nível sozinha (nunca sobe de volta, para não ficar trocando no meio do scroll).
+//   3 = computador: borrão de movimento completo, sombra 2048 suave, nitidez até 2x
+//   2 = celular: borrão em resolução menor e sem MSAA, sombra 1024, nitidez até 1.5x
+//   1 = celular fraco: sem borrão, sombra 512, nitidez 1.35x
+//   0 = mínimo: sem borrão, sem sombra, nitidez 1.25x
+const QUALITY_LEVELS = [
+  { dpr: 1.25, blur: false, blurScale: 0, msaa: 0, shadow: 0 },
+  { dpr: 1.35, blur: false, blurScale: 0, msaa: 0, shadow: 512 },
+  { dpr: 1.5, blur: true, blurScale: 0.7, msaa: 0, shadow: 1024 },
+  { dpr: 2, blur: true, blurScale: 1, msaa: 4, shadow: 2048 },
+];
+
 export class LegalStageScene {
   constructor(canvas, { onStatusChange } = {}) {
     this.canvas = canvas;
@@ -86,6 +99,14 @@ export class LegalStageScene {
 
     this.isMobile = window.innerWidth < MOBILE_BREAKPOINT;
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // ?q=0..3 força um nível (para testar); sem ele, celular começa no 2 e computador no 3
+    const params = new URLSearchParams(window.location.search);
+    const forcedQ = Number(params.get('q'));
+    this.qualityLocked = params.has('q') && Number.isInteger(forcedQ) && forcedQ >= 0 && forcedQ <= 3;
+    this.qualityLevel = this.qualityLocked ? forcedQ : this.isMobile ? 2 : 3;
+    // Medidor de quadros: janelas de ~1,5 s enquanto a cena está na tela
+    this.perf = { time: 0, frames: 0, worst: 0, warmup: 2.5, fps: 0 };
 
     this.viewW = 1;
     this.viewH = 1;
@@ -147,7 +168,7 @@ export class LegalStageScene {
     this.renderer.localClippingEnabled = true;
     // Sombra só das letras 3D, projetada dentro das bacias (poucos objetos: custa pouco)
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = this.qualityLevel >= 3 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
 
     this.scene = new THREE.Scene();
 
@@ -177,8 +198,13 @@ export class LegalStageScene {
     const shadowLight = new THREE.DirectionalLight(0xfff4e2, 1.25);
     shadowLight.position.set(-0.9, 7.2, -2.4);
     shadowLight.castShadow = true;
-    const shadowSize = window.innerWidth < MOBILE_BREAKPOINT ? 1024 : 2048;
+    const shadowSize = QUALITY_LEVELS[this.qualityLevel].shadow || 512;
     shadowLight.shadow.mapSize.set(shadowSize, shadowSize);
+    this.shadowLight = shadowLight;
+    if (!QUALITY_LEVELS[this.qualityLevel].shadow) {
+      this.renderer.shadowMap.enabled = false;
+      shadowLight.castShadow = false;
+    }
     shadowLight.shadow.camera.left = -1.5;
     shadowLight.shadow.camera.right = 1.5;
     shadowLight.shadow.camera.top = 1.5;
@@ -236,7 +262,14 @@ export class LegalStageScene {
   }
 
   setupMotionBlur() {
-    this.blurTarget = new THREE.WebGLRenderTarget(2, 2, { samples: 4, type: THREE.HalfFloatType });
+    // Meio-float guarda a luz sem degraus; se a GPU não desenha nesse formato, usa 8 bits
+    const ext = this.renderer.extensions;
+    const canHalf = ext.has('EXT_color_buffer_half_float') || ext.has('EXT_color_buffer_float');
+    const q = QUALITY_LEVELS[this.qualityLevel];
+    this.blurTarget = new THREE.WebGLRenderTarget(2, 2, {
+      samples: q.msaa,
+      type: canHalf ? THREE.HalfFloatType : THREE.UnsignedByteType,
+    });
     this.blurMaterial = new THREE.ShaderMaterial({
       uniforms: {
         tScene: { value: this.blurTarget.texture },
@@ -268,7 +301,7 @@ export class LegalStageScene {
 
   // Calcula o borrão deste quadro a partir do movimento da câmera (normalizado para 60 quadros/s)
   measureMotionBlur(dt) {
-    if (this.reducedMotion || !this.leftPanNode || !this.rightPanNode) {
+    if (this.reducedMotion || !QUALITY_LEVELS[this.qualityLevel].blur || !this.leftPanNode || !this.rightPanNode) {
       this.blurZoom = 0;
       this.blurShift.set(0, 0);
       return false;
@@ -316,6 +349,64 @@ export class LegalStageScene {
     return strength > 0.0006;
   }
 
+  // Desce um nível de qualidade (chamado pelo medidor de quadros)
+  setQualityLevel(level) {
+    const next = Math.max(0, Math.min(3, level));
+    if (next === this.qualityLevel) return;
+    const prev = QUALITY_LEVELS[this.qualityLevel];
+    const q = QUALITY_LEVELS[next];
+    this.qualityLevel = next;
+
+    if (q.shadow !== prev.shadow) {
+      const on = q.shadow > 0;
+      this.renderer.shadowMap.enabled = on;
+      this.renderer.shadowMap.type = next >= 3 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+      this.shadowLight.castShadow = on;
+      if (on) {
+        this.shadowLight.shadow.mapSize.set(q.shadow, q.shadow);
+        this.shadowLight.shadow.map?.dispose();
+        this.shadowLight.shadow.map = null;
+      }
+      // Os materiais precisam recompilar para ligar/desligar a sombra
+      this.scene.traverse((child) => {
+        if (!child.isMesh) return;
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        for (const mat of mats) if (mat) mat.needsUpdate = true;
+      });
+    }
+    if (!q.blur) {
+      this.blurPrev = null;
+      this.blurShift.set(0, 0);
+      this.blurZoom = 0;
+      this.blurTarget.setSize(2, 2);
+    }
+    this.resize();
+  }
+
+  // Mede a média dos quadros enquanto a cena está na tela; abaixo de ~45 quadros/s, desce um nível
+  trackPerformance(rawDt) {
+    const p = this.perf;
+    if (rawDt > 0.25) return; // aba voltou do fundo ou travada de carregamento: não conta
+    if (p.warmup > 0) {
+      p.warmup -= rawDt;
+      return;
+    }
+    p.time += rawDt;
+    p.frames += 1;
+    if (p.time < 1.5) return;
+    const avg = p.time / p.frames;
+    p.fps = Math.round(1 / avg);
+    p.time = 0;
+    p.frames = 0;
+    if (this.qualityLocked) return;
+    // Até o nível 1 basta estar lento; o nível 0 (sem sombra) só quando está muito lento
+    const floor = avg > 1 / 26 ? 0 : 1;
+    if (avg > 1 / 45 && this.qualityLevel > floor) {
+      this.setQualityLevel(this.qualityLevel - 1);
+      p.warmup = 0.8; // espera a troca assentar antes de medir de novo
+    }
+  }
+
   renderFrame(dt) {
     const blur = this.measureMotionBlur(dt);
     if (!blur) {
@@ -324,8 +415,12 @@ export class LegalStageScene {
       return;
     }
     const size = this.renderer.getDrawingBufferSize(this.tmpSize);
-    if (this.blurTarget.width !== size.x || this.blurTarget.height !== size.y) {
-      this.blurTarget.setSize(size.x, size.y);
+    // No celular o quadro borrado é desenhado menor: só aparece durante o movimento, então ninguém nota
+    const scale = QUALITY_LEVELS[this.qualityLevel].blurScale || 1;
+    const bw = Math.max(2, Math.round(size.x * scale));
+    const bh = Math.max(2, Math.round(size.y * scale));
+    if (this.blurTarget.width !== bw || this.blurTarget.height !== bh) {
+      this.blurTarget.setSize(bw, bh);
     }
     this.renderer.setRenderTarget(this.blurTarget);
     this.renderer.clear();
@@ -359,11 +454,12 @@ export class LegalStageScene {
     this.viewH = height;
     this.isMobile = window.innerWidth < MOBILE_BREAKPOINT;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.5 : 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, QUALITY_LEVELS[this.qualityLevel].dpr);
     const targetW = Math.round(width * dpr);
     const targetH = Math.round(height * dpr);
 
-    if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
+    if (this.canvas.width !== targetW || this.canvas.height !== targetH || this.appliedDpr !== dpr) {
+      this.appliedDpr = dpr;
       this.renderer.setPixelRatio(dpr);
       this.renderer.setSize(width, height, false);
       this.camera.aspect = width / height;
@@ -900,7 +996,8 @@ export class LegalStageScene {
 
       if (document.hidden) return;
 
-      const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
+      const rawDt = Math.max(0.001, (now - this.lastTime) / 1000);
+      const dt = Math.min(0.05, rawDt);
       this.lastTime = now;
 
       if (!this.isModelReady) return;
@@ -963,6 +1060,7 @@ export class LegalStageScene {
         this.renderer.render(this.scene, this.camera);
       } else {
         this.renderFrame(dt);
+        this.trackPerformance(rawDt);
       }
     };
 

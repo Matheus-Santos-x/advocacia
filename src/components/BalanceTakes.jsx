@@ -53,7 +53,7 @@ export function BalanceTakes({ sectionRef, stickyRef }) {
               target="_blank"
               rel="noopener noreferrer"
               className="btn btn-primary take-cta"
-              data-w=""
+              data-cta=""
             >
               <span>{MOTION.ctaLabel}</span>
               <ArrowUpRight size={17} aria-hidden="true" />

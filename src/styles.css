@@ -491,7 +491,6 @@ img {
 .take-word {
   display: inline-block;
   opacity: 0;
-  will-change: opacity, filter, transform;
 }
 
 .take-title {
@@ -1334,26 +1333,11 @@ button:focus-visible {
     height: 270svh;
   }
 
-  .takes-sticky::before,
-  .takes-sticky::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    pointer-events: none;
-    z-index: 1;
-  }
-
-  .takes-sticky::before {
-    top: 0;
-    height: 34%;
-    background: linear-gradient(180deg, var(--bg) 62%, rgba(247, 244, 238, 0) 100%);
-  }
-
-  .takes-sticky::after {
-    bottom: 0;
-    height: 26%;
-    background: linear-gradient(0deg, var(--bg) 55%, rgba(247, 244, 238, 0) 100%);
+  /* Tela presa do tamanho da tela grande (igual ao canvas): o botão é posicionado pela altura visível (dvh),
+     então fica colado no rodapé real com ou sem a barra do navegador */
+  .takes-sticky {
+    height: 100vh;
+    height: 100lvh;
   }
 
   .takes-layout {
@@ -1361,7 +1345,9 @@ button:focus-visible {
     grid-template-rows: auto 1fr auto;
     align-items: start;
     padding-top: calc(var(--header-h) + 18px);
-    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(100lvh - 100svh + max(12px, env(safe-area-inset-bottom, 0px)));
+    padding-bottom: calc(100lvh - 100dvh + max(12px, env(safe-area-inset-bottom, 0px)));
   }
 
   .take-left,
