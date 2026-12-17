@@ -19,6 +19,7 @@ import { OfficeSection } from './components/OfficeSection.jsx';
 import { FaqSection } from './components/FaqSection.jsx';
 import { ContactSection } from './components/ContactSection.jsx';
 import { ModelTestPanel } from './components/ModelTestPanel.jsx';
+import { BalanceTakes } from './components/BalanceTakes.jsx';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -38,13 +39,49 @@ function clearCardGlow(event) {
   event.currentTarget.classList.remove('is-glow-active');
 }
 
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const segment = (u, a, b) => clamp01((u - a) / Math.max(0.0001, b - a));
+
+// Linha do tempo dos takes (u = 0 no início da tela presa, 1 no fim)
+const TAKES_TIMELINE = {
+  leftWrite: [0.03, 0.34], // take 1: textos da esquerda se escrevendo
+  zoomOut: [0.36, 0.5], // a câmera abre e mostra a balança inteira
+  leftFadeMobile: [0.36, 0.44], // no celular o texto da esquerda sai para dar lugar ao da direita
+  rightWrite: [0.53, 0.8], // take 2: textos da direita se escrevendo
+  balance: [0.82, 0.94], // a balança se equilibra
+  finalWrite: [0.84, 0.95], // frase final + botão
+};
+
+// Revela as palavras de um bloco em sequência: cada palavra sai do desfoque, sobe e aparece
+function revealWords(entry, local, reducedMotion) {
+  const { words, cache } = entry;
+  const n = words.length;
+  const overlap = 2.2;
+  for (let i = 0; i < n; i++) {
+    const raw = clamp01((local * (n + overlap) - i) / overlap);
+    const r = Math.round(raw * 100) / 100;
+    if (cache[i] === r) continue;
+    cache[i] = r;
+    const el = words[i];
+    el.style.opacity = r.toFixed(2);
+    if (reducedMotion || r >= 1) {
+      el.style.filter = '';
+      el.style.transform = '';
+    } else {
+      el.style.filter = `blur(${((1 - r) * 10).toFixed(1)}px)`;
+      el.style.transform = `translate3d(0, ${((1 - r) * 0.4).toFixed(2)}em, 0)`;
+    }
+  }
+}
+
 export default function App() {
   const rootRef = useRef(null);
   const canvasRef = useRef(null);
   const stageRef = useRef(null);
   const heroRef = useRef(null);
-  const chapterRefs = useRef([]);
-  const marqueeRef = useRef(null);
+  const takesRef = useRef(null);
+  const takesStickyRef = useRef(null);
+  const chaptersRef = useRef(null);
   const contactRef = useRef(null);
   const syncStageScrollRef = useRef(() => {});
 
@@ -70,48 +107,63 @@ export default function App() {
       onStatusChange: (msg) => setModelStatus(msg),
     });
     stageRef.current = stage;
+    // Para conferir a cena pelo console quando o site é aberto com ?modelos
+    if (new URLSearchParams(window.location.search).has('modelos')) window.__stage = stage;
+
+    // Palavras de cada bloco dos takes (lidas uma vez do DOM)
+    const takeBlocks = {};
+    takesRef.current?.querySelectorAll('[data-block]').forEach((block) => {
+      const words = Array.from(block.querySelectorAll('[data-w]'));
+      takeBlocks[block.dataset.block] = { el: block, words, cache: new Array(words.length).fill(-1), fade: -1 };
+    });
+
+    const setBlockFade = (entry, value) => {
+      const v = Math.round(value * 100) / 100;
+      if (entry.fade === v) return;
+      entry.fade = v;
+      entry.el.style.opacity = v.toFixed(2);
+      entry.el.style.visibility = v <= 0 ? 'hidden' : '';
+    };
 
     const syncStageFromDom = (immediate = false) => {
       const stageHeight = canvas.clientHeight || 1;
       const scrollY = window.scrollY || window.pageYOffset || 0;
+      const isMobile = window.innerWidth < MOBILE_BREAKPOINT;
+      const takesEl = takesRef.current;
+      const stickyEl = takesStickyRef.current;
 
-      // Âncoras reais medidas no DOM (Hero = 0, Capítulos = 1..3)
-      const nodes = [heroRef.current, ...chapterRefs.current].filter(Boolean);
-      if (nodes.length >= 2) {
-        const anchors = nodes.map((el, idx) => {
-          const rect = el.getBoundingClientRect();
-          const topDoc = rect.top + scrollY;
-          if (idx === 0) return 0;
-          // Ponto de leitura ideal: quando o capítulo entra no centro-alto da viewport
-          const offset = window.innerWidth < MOBILE_BREAKPOINT ? stageHeight * 0.22 : stageHeight * 0.28;
-          return Math.max(stageHeight * 0.5, topDoc - offset);
-        });
+      if (takesEl && stickyEl) {
+        const takesTop = takesEl.getBoundingClientRect().top + scrollY;
+        const pinSpan = Math.max(1, takesEl.offsetHeight - stickyEl.offsetHeight);
+        const T = TAKES_TIMELINE;
 
-        let progress = 0;
-        if (scrollY <= anchors[0]) {
-          progress = 0;
-        } else if (scrollY >= anchors[anchors.length - 1]) {
-          progress = anchors.length - 1;
+        let progress;
+        let u = 0;
+        if (scrollY < takesTop) {
+          // Saindo da abertura: a câmera mergulha até o prato da esquerda (take 1)
+          progress = segment(scrollY, takesTop * 0.12, takesTop);
         } else {
-          for (let i = 0; i < anchors.length - 1; i++) {
-            const a = anchors[i];
-            const b = anchors[i + 1];
-            if (scrollY >= a && scrollY <= b) {
-              const span = Math.max(1, b - a);
-              progress = i + (scrollY - a) / span;
-              break;
-            }
-          }
+          u = clamp01((scrollY - takesTop) / pinSpan);
+          progress = 1 + segment(u, T.zoomOut[0], T.zoomOut[1]) + segment(u, T.balance[0], T.balance[1]);
         }
         stage.setProgress(progress, { immediate });
+
+        if (takeBlocks.left) {
+          revealWords(takeBlocks.left, segment(u, T.leftWrite[0], T.leftWrite[1]), reducedMotion);
+          setBlockFade(takeBlocks.left, isMobile ? 1 - segment(u, T.leftFadeMobile[0], T.leftFadeMobile[1]) : 1);
+        }
+        if (takeBlocks.right) {
+          revealWords(takeBlocks.right, segment(u, T.rightWrite[0], T.rightWrite[1]), reducedMotion);
+        }
+        if (takeBlocks.final) {
+          revealWords(takeBlocks.final, segment(u, T.finalWrite[0], T.finalWrite[1]), reducedMotion);
+        }
       }
 
-      // Fade-out suave do 3D quando a faixa deslizante sobe de 80% até 35% da tela
-      if (marqueeRef.current) {
-        const top = marqueeRef.current.getBoundingClientRect().top;
-        const startFade = stageHeight * 0.82;
-        const endFade = stageHeight * 0.34;
-        const vis = (top - endFade) / Math.max(1, startFade - endFade);
+      // A balança fica atrás dos cards de atuação: some enquanto eles sobem por cima dela
+      if (chaptersRef.current) {
+        const top = chaptersRef.current.getBoundingClientRect().top;
+        const vis = (top - stageHeight * 0.06) / Math.max(1, stageHeight * 0.3);
         stage.setSectionVisibility(vis);
       }
     };
@@ -316,15 +368,30 @@ export default function App() {
   useEffect(() => {
     const heroEl = heroRef.current;
     const contactEl = contactRef.current;
+    const takesEl = takesRef.current;
     if (!heroEl || !contactEl) return undefined;
 
     let heroVisible = true;
     let contactVisible = false;
+    let takesPinned = false;
 
     const updateFlags = () => {
-      setHideFloatingCta(heroVisible || contactVisible);
-      setHideBottomBlur(heroVisible || contactVisible);
+      // Nos takes da balança a tela fica limpa: sem botão flutuante e sem desfoque no pé
+      setHideFloatingCta(heroVisible || contactVisible || takesPinned);
+      setHideBottomBlur(heroVisible || contactVisible || takesPinned);
     };
+
+    const takesObserver = takesEl
+      ? new IntersectionObserver(
+          (entries) => {
+            takesPinned = entries[0]?.isIntersecting || false;
+            updateFlags();
+          },
+          // Só conta quando a seção cobre a faixa do meio da tela
+          { rootMargin: '-45% 0px -45% 0px' }
+        )
+      : null;
+    if (takesEl) takesObserver.observe(takesEl);
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -339,7 +406,10 @@ export default function App() {
 
     observer.observe(heroEl);
     observer.observe(contactEl);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      takesObserver?.disconnect();
+    };
   }, []);
 
   const handleToggleInspect = () => {
@@ -418,65 +488,59 @@ export default function App() {
           </div>
         </section>
 
-        {/* CENA 2 — CAPÍTULOS DE ATUAÇÃO COM ÓRBITA EM ARCO (ARC SHOT) NA BALANÇA 3D */}
-        <div id="atuacao" className="chapters-wrapper">
-          {CHAPTERS.map((chapter, idx) => (
-            <section
-              key={chapter.id}
-              id={chapter.id}
-              ref={(el) => {
-                chapterRefs.current[idx] = el;
-              }}
-              className={`chapter-section align-${chapter.align} ${idx === 1 ? 'is-tinted' : ''}`}
-            >
-              <div className="container chapter-layout">
-                <div className="chapter-card-slot">
-                  <article
-                    className="glow-card reveal-block"
-                    onMouseMove={updateCardGlow}
-                    onMouseLeave={clearCardGlow}
-                    onTouchMove={updateCardGlow}
-                    onTouchEnd={clearCardGlow}
-                  >
-                    <div className="chapter-head">
-                      <span className="eyebrow">{chapter.kicker}</span>
-                      <span className="chapter-num">{chapter.number}</span>
-                    </div>
+        {/* CENA 2 — TAKES DA BALANÇA (close no prato da esquerda → balança inteira → equilíbrio) */}
+        <BalanceTakes sectionRef={takesRef} stickyRef={takesStickyRef} />
 
-                    <h2 className="chapter-title">{chapter.title}</h2>
+        {/* CENA 3 — CARDS DE ATUAÇÃO: sobem por cima da balança e ela some atrás deles */}
+        <div id="atuacao" ref={chaptersRef} className="chapters-wrapper">
+          <div className="container chapters-grid">
+            {CHAPTERS.map((chapter) => (
+              <section key={chapter.id} id={chapter.id} className="chapter-section">
+                <article
+                  className="glow-card reveal-block"
+                  onMouseMove={updateCardGlow}
+                  onMouseLeave={clearCardGlow}
+                  onTouchMove={updateCardGlow}
+                  onTouchEnd={clearCardGlow}
+                >
+                  <div className="chapter-head">
+                    <span className="eyebrow">{chapter.kicker}</span>
+                    <span className="chapter-num">{chapter.number}</span>
+                  </div>
 
-                    <p className="chapter-body text-desktop">{chapter.body}</p>
-                    <p className="chapter-body text-mobile">{chapter.bodyMobile}</p>
+                  <h2 className="chapter-title">{chapter.title}</h2>
 
-                    <ul className="chapter-list">
-                      {chapter.highlights.map((item) => (
-                        <li key={item}>
-                          <span className="chapter-dot" aria-hidden="true" />
-                          <span>{item}</span>
-                        </li>
-                      ))}
-                    </ul>
+                  <p className="chapter-body text-desktop">{chapter.body}</p>
+                  <p className="chapter-body text-mobile">{chapter.bodyMobile}</p>
 
-                    <div className="chapter-cta">
-                      <a
-                        href={buildWhatsAppUrl(chapter.whatsappMessage)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn btn-primary"
-                      >
-                        <span>{chapter.ctaLabel}</span>
-                        <ArrowUpRight size={17} aria-hidden="true" />
-                      </a>
-                    </div>
-                  </article>
-                </div>
-              </div>
-            </section>
-          ))}
+                  <ul className="chapter-list">
+                    {chapter.highlights.map((item) => (
+                      <li key={item}>
+                        <span className="chapter-dot" aria-hidden="true" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <div className="chapter-cta">
+                    <a
+                      href={buildWhatsAppUrl(chapter.whatsappMessage)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn-primary"
+                    >
+                      <span>{chapter.ctaLabel}</span>
+                      <ArrowUpRight size={17} aria-hidden="true" />
+                    </a>
+                  </div>
+                </article>
+              </section>
+            ))}
+          </div>
         </div>
 
-        {/* CENA 3 — FAIXA DESLIZANTE (E10) — TRANSIÇÃO E PAUSA DO PALCO 3D */}
-        <MarqueeStrip sectionRef={marqueeRef} />
+        {/* CENA 4 — FAIXA DESLIZANTE (E10) */}
+        <MarqueeStrip />
 
         {/* CENA 4 — FOTO REAL DO ESCRITÓRIO (QUEM SOMOS & ONDE ESTAMOS) */}
         <OfficeSection />

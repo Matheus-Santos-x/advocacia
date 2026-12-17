@@ -100,7 +100,7 @@ export const HERO = {
 // ============================================================================
 // PALCO 3D — MODELO ARTICULADO + CÂMERA EM ÓRBITA EM ARCO (ARC SHOT)
 // ============================================================================
-// Pose 0 = Abertura (Hero) · Poses 1..3 = Capítulos de Atuação
+// Pose 0 = Abertura (Hero) · Poses 1..3 = Takes da balança (ver STAGE_POSES)
 // - azimuthDeg: ângulo orbital da câmera ao redor do centro (caminha para a direita!)
 // - radius / camY: distância e altura da câmera mantendo lookAt no centro da balança
 // - modelX / modelY: deslocamento lateral limpo (no celular X próximo de 0 para nunca cortar)
@@ -114,6 +114,10 @@ export const STAGE_MODEL = {
   fitSizeMobile: 1.24,
 };
 
+// Sequência de takes (o scroll comanda tudo):
+// 0 abertura → 1 close no prato da esquerda → 2 balança inteira → 3 balança em equilíbrio
+// - focus: 0 = câmera mira o centro da balança · 1 = mira o centro do prato da esquerda
+// - radius / camY: distância e altura da câmera em volta do ponto mirado
 export const STAGE_POSES = [
   {
     id: 'abertura',
@@ -125,6 +129,7 @@ export const STAGE_POSES = [
       modelY: -0.04,
       scale: 0.98,
       tiltDeg: -9.5,
+      focus: 0,
     },
     mobile: {
       azimuthDeg: -12,
@@ -135,75 +140,110 @@ export const STAGE_POSES = [
       scale: 0.86,
       tiltDeg: -9.5,
       swingX: 0,
+      focus: 0,
     },
   },
   {
-    id: 'aposentadorias',
+    id: 'take-prato-esquerdo',
     desktop: {
-      azimuthDeg: 22,
-      radius: 6.05,
-      camY: 0.48,
-      modelX: -1.42,
-      modelY: -0.02,
-      scale: 0.98,
-      tiltDeg: -4.2,
+      azimuthDeg: -10,
+      radius: 2.35,
+      camY: 0.16,
+      modelX: 0.62,
+      modelY: 0,
+      scale: 1,
+      tiltDeg: -9.5,
+      focus: 1,
     },
     mobile: {
-      azimuthDeg: 18,
-      radius: 6.45,
-      camY: 0.4,
-      modelX: 0.02,
-      modelY: 0.24,
-      scale: 0.85,
-      tiltDeg: -4.2,
-      swingX: -0.24,
+      azimuthDeg: -8,
+      radius: 2.75,
+      camY: 0.1,
+      modelX: 0,
+      modelY: 0.27,
+      scale: 1,
+      tiltDeg: -9.5,
+      focus: 1,
     },
   },
   {
-    id: 'incapacidade-bpc',
+    id: 'take-balanca-inteira',
     desktop: {
-      azimuthDeg: 58,
-      radius: 5.95,
-      camY: 0.36,
-      modelX: 1.42,
-      modelY: 0.0,
-      scale: 0.98,
-      tiltDeg: 0.0,
+      azimuthDeg: -8,
+      radius: 6.4,
+      camY: 0.32,
+      modelX: 0,
+      modelY: 0.55,
+      scale: 1,
+      tiltDeg: -9.5,
+      focus: 0,
     },
     mobile: {
-      azimuthDeg: 48,
-      radius: 6.35,
-      camY: 0.34,
-      modelX: -0.02,
+      azimuthDeg: -6,
+      radius: 5.6,
+      camY: 0.3,
+      modelX: 0,
       modelY: 0.24,
-      scale: 0.85,
-      tiltDeg: 0.0,
-      swingX: 0.24,
+      scale: 1,
+      tiltDeg: -9.5,
+      focus: 0,
     },
   },
   {
-    id: 'planejamento-revisao',
+    id: 'take-equilibrio',
     desktop: {
-      azimuthDeg: 94,
-      radius: 6.15,
-      camY: 0.52,
-      modelX: -1.4,
-      modelY: -0.02,
-      scale: 0.96,
-      tiltDeg: 7.0,
+      azimuthDeg: 0,
+      radius: 6.4,
+      camY: 0.3,
+      modelX: 0,
+      modelY: 0.55,
+      scale: 1,
+      tiltDeg: 0,
+      focus: 0,
     },
     mobile: {
-      azimuthDeg: 80,
-      radius: 6.5,
-      camY: 0.46,
-      modelX: 0.0,
+      azimuthDeg: 0,
+      radius: 5.6,
+      camY: 0.28,
+      modelX: 0,
       modelY: 0.24,
-      scale: 0.84,
-      tiltDeg: 7.0,
-      swingX: -0.2,
+      scale: 1,
+      tiltDeg: 0,
+      focus: 0,
     },
   },
 ];
+
+// ============================================================================
+// TEXTOS QUE SE ESCREVEM NA BALANÇA (take 1 = problemas · take 2 = o que a equipe faz)
+// Regra OAB (Provimento 205/2021): sem prometer resultado; descrever o trabalho.
+// ============================================================================
+export const MOTION = {
+  left: {
+    eyebrow: 'Cálculo e Revisão',
+    title: 'Quando algo ficou para trás.',
+    lines: [
+      'Vínculo de trabalho que não aparece no CNIS',
+      'Contribuição registrada com valor errado',
+      'Tempo especial ou rural que não foi contado',
+      'Pedido feito antes da hora ou na regra errada',
+    ],
+  },
+  right: {
+    eyebrow: 'O que a nossa equipe faz',
+    title: 'Cada ponto, conferido e corrigido.',
+    lines: [
+      'Estudo detalhado de todas as contribuições',
+      'Correção das falhas do CNIS',
+      'Averbação dos vínculos que faltavam',
+      'Pedido planejado na regra mais vantajosa',
+    ],
+  },
+  final: 'Planeje hoje, receba o justo.',
+  ctaLabel: 'Solicitar análise documental',
+  whatsappMessage:
+    'Olá! Gostaria de saber como funciona o planejamento ou revisão previdenciária.',
+};
 
 export const CHAPTERS = [
   {
@@ -245,26 +285,6 @@ export const CHAPTERS = [
     ctaLabel: 'Tirar dúvida sobre benefício',
     whatsappMessage:
       'Olá! Preciso de orientação sobre benefício por incapacidade ou BPC/LOAS.',
-  },
-  {
-    id: 'planejamento-revisao',
-    poseIndex: 3,
-    align: 'right',
-    number: '03',
-    kicker: 'Cálculo e Revisão',
-    title: 'Planeje hoje, receba o justo.',
-    body:
-      'Antes de protocolar o pedido — ou quando há indício de erro no valor concedido — realizamos estudo minucioso das contribuições para corrigir falhas no CNIS, averbar vínculos e avaliar revisões.',
-    bodyMobile:
-      'Estudo detalhado das suas contribuições para corrigir falhas no CNIS, planejar o pedido ou avaliar revisão do benefício.',
-    highlights: [
-      'Planejamento Previdenciário Personalizado',
-      'Acerto de CNIS e averbação de vínculos',
-      'Revisão de benefícios concedidos com erro de cálculo',
-    ],
-    ctaLabel: 'Solicitar análise documental',
-    whatsappMessage:
-      'Olá! Gostaria de saber como funciona o planejamento ou revisão previdenciária.',
   },
 ];
 

@@ -415,43 +415,197 @@ img {
 }
 
 /* ==========================================================================
-   SEÇÕES 1..3 — CAPÍTULOS DE ATUAÇÃO COM 3D + EFEITO E1 (BRILHO NA BORDA)
+   CENA 2 — TAKES DA BALANÇA (tela presa; o scroll escreve os textos)
+   ========================================================================== */
+.takes-section {
+  position: relative;
+  height: 250svh;
+}
+
+.takes-sticky {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+}
+
+.takes-layout {
+  position: relative;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 280px) minmax(0, 1fr) minmax(0, 280px);
+  grid-template-rows: 1fr auto;
+  align-items: center;
+  column-gap: 24px;
+  padding-top: calc(var(--header-h) + 24px);
+  padding-bottom: 6svh;
+}
+
+.take-block {
+  position: relative;
+  z-index: 2;
+}
+
+.take-left {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.take-right {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.take-eyebrow::before {
+  display: none;
+}
+
+.take-dash {
+  display: inline-block;
+  width: 22px;
+  height: 1px;
+  background-color: var(--accent);
+  opacity: 0;
+}
+
+.take-word {
+  display: inline-block;
+  opacity: 0;
+  will-change: opacity, filter, transform;
+}
+
+.take-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(2rem, 2.9vw, 2.75rem);
+  line-height: 1.06;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  margin: 12px 0 18px;
+}
+
+.take-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.take-lines li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 1.02rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+/* Marca de problema (traço riscado) e de solução (check dourado) */
+.take-mark {
+  position: relative;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.take-mark.is-issue {
+  border: 1px solid rgba(146, 64, 52, 0.45);
+  background: rgba(146, 64, 52, 0.07);
+}
+
+.take-mark.is-issue::before,
+.take-mark.is-issue::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  top: 9px;
+  height: 1.5px;
+  background: #924034;
+  transform: rotate(45deg);
+}
+
+.take-mark.is-issue::after {
+  transform: rotate(-45deg);
+}
+
+.take-mark.is-fix {
+  background: var(--accent);
+}
+
+.take-mark.is-fix::after {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 4px;
+  width: 5px;
+  height: 9px;
+  border: solid #fffdf9;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.take-final {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+  position: relative;
+  z-index: 2;
+}
+
+.take-final-text {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(1.9rem, 3vw, 2.6rem);
+  line-height: 1.1;
+  color: var(--ink);
+}
+
+.take-cta {
+  opacity: 0;
+}
+
+/* ==========================================================================
+   CENA 3 — CARDS DE ATUAÇÃO (folha que sobe por cima da balança)
    ========================================================================== */
 .chapters-wrapper {
   position: relative;
+  z-index: 3;
+  background: var(--bg);
+  border-radius: 32px 32px 0 0;
+  box-shadow: 0 -28px 60px -40px rgba(20, 23, 26, 0.35);
+  padding-block: 72px 88px;
+}
+
+.chapters-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: stretch;
 }
 
 .chapter-section {
   position: relative;
-  min-height: 102svh;
   display: flex;
-  align-items: center;
-  padding-block: 72px;
 }
 
-.chapter-section.is-tinted {
-  background: linear-gradient(
-    180deg,
-    rgba(241, 236, 226, 0) 0%,
-    rgba(241, 236, 226, 0.68) 18%,
-    rgba(241, 236, 226, 0.68) 82%,
-    rgba(241, 236, 226, 0) 100%
-  );
+.chapter-section > .glow-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
 }
 
-.chapter-layout {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  align-items: center;
-  gap: 24px;
-}
-
-.chapter-card-slot {
-  grid-column: 7 / 13;
-}
-
-.chapter-section.align-left .chapter-card-slot {
-  grid-column: 1 / 7;
+.chapter-section .chapter-cta {
+  margin-top: auto;
 }
 
 /* Card com E1 — brilho dourado na borda que segue o cursor/dedo */
@@ -1262,21 +1416,76 @@ button:focus-visible {
     font-size: 0.8rem;
   }
 
-  /* Capítulos no celular: 40svh livres no topo pro 3D + espaço inferior pro botão flutuante não encostar no card */
-  .chapter-section {
-    min-height: 100svh;
-    align-items: flex-end;
-    padding-top: 40svh;
-    padding-bottom: 84px;
+  /* Takes no celular: prato/balança na metade de cima, textos na metade de baixo */
+  .takes-section {
+    height: 270svh;
   }
 
-  .chapter-layout {
+  .takes-sticky::after {
+    content: '';
+    position: absolute;
+    inset: 44% 0 0;
+    background: linear-gradient(
+      180deg,
+      rgba(247, 244, 238, 0) 0%,
+      rgba(247, 244, 238, 0.86) 26%,
+      var(--bg) 46%
+    );
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .takes-layout {
     grid-template-columns: 1fr;
+    grid-template-rows: 1fr auto auto;
+    align-items: end;
+    padding-top: var(--header-h);
+    padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+    row-gap: 18px;
   }
 
-  .chapter-card-slot,
-  .chapter-section.align-left .chapter-card-slot {
-    grid-column: 1 / -1;
+  .take-left,
+  .take-right {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .take-final {
+    grid-row: 3;
+    align-items: flex-start;
+    text-align: left;
+    gap: 12px;
+  }
+
+  .take-title {
+    font-size: clamp(1.75rem, 7.4vw, 2.2rem);
+    margin: 8px 0 12px;
+  }
+
+  .take-lines {
+    gap: 8px;
+  }
+
+  .take-lines li {
+    font-size: 0.95rem;
+  }
+
+  .take-final-text {
+    font-size: clamp(1.55rem, 6.6vw, 1.95rem);
+  }
+
+  .take-cta {
+    width: 100%;
+  }
+
+  .chapters-wrapper {
+    border-radius: 24px 24px 0 0;
+    padding-block: 40px 72px;
+  }
+
+  .chapters-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
   }
 
   .glow-card {

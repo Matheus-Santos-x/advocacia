@@ -71,6 +71,8 @@ export class LegalStageScene {
       screenYFrac: 0,
       scale: 0.98,
       tiltRad: -9.5 * DEG2RAD,
+      // 0 = câmera mira o centro da balança · 1 = mira o prato da esquerda (take 1)
+      focus: 0,
     };
     this.currentState = { ...this.targetState };
 
@@ -104,6 +106,9 @@ export class LegalStageScene {
 
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
     this.cameraTarget = new THREE.Vector3(0, 0, 0);
+    this.focusPoint = new THREE.Vector3(0, 0, 0);
+    // Distância (em unidades do modelo original) do ponto onde o prato pendura até o centro do prato
+    this.panDrop = 0;
 
     // Iluminação equilibrada em 360° para manter bronze rico e mármore travertino contrastado em toda a órbita
     const hemi = new THREE.HemisphereLight(0xfff7ea, 0xb7a78e, 0.52);
@@ -213,6 +218,7 @@ export class LegalStageScene {
     const camY = lerp(a.camY, b.camY, easedT);
     const scale = lerp(a.scale, b.scale, easedT);
     const tiltDeg = lerp(a.tiltDeg, b.tiltDeg, easedT);
+    const focus = lerp(a.focus || 0, b.focus || 0, easedT);
 
     let screenXFrac;
     let screenYFrac;
@@ -234,6 +240,7 @@ export class LegalStageScene {
     this.targetState.screenYFrac = screenYFrac;
     this.targetState.scale = scale;
     this.targetState.tiltRad = tiltDeg * DEG2RAD;
+    this.targetState.focus = focus;
   }
 
   setProgress(progress, { immediate = false } = {}) {
@@ -276,6 +283,7 @@ export class LegalStageScene {
       this.currentState.camY = this.camera.position.y;
       this.currentState.screenXFrac = 0;
       this.currentState.screenYFrac = 0;
+      this.currentState.focus = 0;
     }
   }
 
@@ -461,6 +469,18 @@ export class LegalStageScene {
     this.leftPanNode = sceneRoot.getObjectByName('LeftPanAssembly') || null;
     this.rightPanNode = sceneRoot.getObjectByName('RightPanAssembly') || null;
 
+    // Mede uma vez quanto o centro do prato fica abaixo do ponto de suspensão (para o take 1)
+    this.panDrop = 0;
+    if (this.leftPanNode) {
+      wrapper.updateMatrixWorld(true);
+      const panBox = new THREE.Box3().setFromObject(this.leftPanNode);
+      const panCenter = new THREE.Vector3();
+      panBox.getCenter(panCenter);
+      const hang = new THREE.Vector3();
+      this.leftPanNode.getWorldPosition(hang);
+      this.panDrop = (hang.y - panCenter.y) / (this.baseModelScale || 1);
+    }
+
     this.modelRoot = wrapper;
     this.pivot.add(wrapper);
 
@@ -485,10 +505,21 @@ export class LegalStageScene {
     }
   }
 
+  // Centro do prato da esquerda relativo ao pivô (sem o balanço de respiração, que continua visível na tela)
+  computeFocusPoint(out) {
+    out.set(0, 0, 0);
+    if (!this.leftPanNode || !this.modelRoot) return out;
+    this.pivot.updateMatrixWorld(true);
+    this.leftPanNode.getWorldPosition(out);
+    out.sub(this.pivot.position);
+    out.y -= this.panDrop * this.baseModelScale * this.pivot.scale.x;
+    return out;
+  }
+
   applyCameraFrame(nowMs = performance.now()) {
     if (this.inspectMode) return;
 
-    const { azimuthRad, radius, camY, screenXFrac, screenYFrac, scale } = this.currentState;
+    const { azimuthRad, radius, camY, screenXFrac, screenYFrac, scale, focus } = this.currentState;
 
     const slideInFrac = (1 - easeOutCubic(this.entryProgress)) * (this.isMobile ? 0.14 : 0.22);
 
@@ -497,16 +528,26 @@ export class LegalStageScene {
     const circleY = Math.sin(nowMs * 0.00145) * 0.042 * aliveAmp;
     const orbitBreath = Math.sin(nowMs * 0.00075) * 0.03 * aliveAmp;
 
-    const az = azimuthRad + orbitBreath;
-    this.camera.position.set(Math.sin(az) * radius, camY, Math.cos(az) * radius);
+    // A respiração some no close do prato (senão o prato "nada" na tela inteira)
+    const breathAmp = 1 - (focus || 0) * 0.75;
+    this.pivot.position.set(circleX * breathAmp, circleY * breathAmp, 0);
+    this.pivot.scale.setScalar(scale);
+
+    // A câmera gira em volta do alvo: centro da balança (focus 0) ou prato da esquerda (focus 1)
+    this.computeFocusPoint(this.focusPoint);
+    this.cameraTarget.copy(this.focusPoint).multiplyScalar(focus || 0);
+
+    const az = azimuthRad + orbitBreath * breathAmp;
+    this.camera.position.set(
+      this.cameraTarget.x + Math.sin(az) * radius,
+      this.cameraTarget.y + camY,
+      this.cameraTarget.z + Math.cos(az) * radius
+    );
     this.camera.lookAt(this.cameraTarget);
 
     const offsetX = -(screenXFrac + slideInFrac) * this.viewW;
     const offsetY = screenYFrac * this.viewH;
     this.camera.setViewOffset(this.viewW, this.viewH, offsetX, offsetY, this.viewW, this.viewH);
-
-    this.pivot.position.set(circleX, circleY, 0);
-    this.pivot.scale.setScalar(scale);
   }
 
   applyCanvasOpacity(alpha) {
@@ -562,6 +603,7 @@ export class LegalStageScene {
         this.currentState.screenXFrac = damp(this.currentState.screenXFrac, this.targetState.screenXFrac, k, dt);
         this.currentState.screenYFrac = damp(this.currentState.screenYFrac, this.targetState.screenYFrac, k, dt);
         this.currentState.scale = damp(this.currentState.scale, this.targetState.scale, k, dt);
+        this.currentState.focus = damp(this.currentState.focus, this.targetState.focus, k, dt);
         this.currentState.tiltRad = damp(this.currentState.tiltRad, this.targetState.tiltRad, 5.5, dt);
 
         const breathTilt = this.reducedMotion ? 0 : Math.sin(now * 0.00125) * 0.018;
