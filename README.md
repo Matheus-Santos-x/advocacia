@@ -28,6 +28,10 @@ node scripts/checar-entrega.mjs
 - [`src/data/cliente.js`](src/data/cliente.js) — **dados do cliente**: nome, telefone, WhatsApp, e-mail, endereço, coordenadas do mapa, cidades atendidas, horário, redes sociais e os textos de SEO (título e descrição do Google, prévia do WhatsApp/Facebook/X, domínio oficial). Para adaptar o site a outro cliente, comece por aqui.
 - [`src/data/site.js`](src/data/site.js) — textos das seções (desktop e `bodyMobile`), perguntas do FAQ, serviços da faixa e poses da câmera/objeto 3D (`MOBILE_BREAKPOINT = 960`).
 
+- [`src/components/LiveBackground.jsx`](src/components/LiveBackground.jsx) — **fundo vivo**: as duas cordas desfocadas com brilho, a textura de linho e a grade com cruzes. As cores ficam no objeto `COR` no topo do arquivo.
+- Letras 3D dos pratos (prata clara com sombra prata escura): objeto `silver` em [`src/scene/LegalStageScene.js`](src/scene/LegalStageScene.js).
+- Botões que seguem o cursor no PC: [`src/lib/magnetico.js`](src/lib/magnetico.js). Fio de leitura no pé do cabeçalho: [`src/components/Header.jsx`](src/components/Header.jsx).
+
 > Campos pendentes do cliente (WhatsApp comercial, Instagram oficial, coordenadas do mapa, domínio oficial e números de OAB dos demais integrantes) estão vazios em `src/data/cliente.js` / `src/data/site.js`. Campo vazio simplesmente não aparece.
 
 ---

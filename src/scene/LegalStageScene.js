@@ -264,6 +264,21 @@ export class LegalStageScene {
     window.addEventListener('resize', this.handleResize);
     document.addEventListener('visibilitychange', this.handleVisibility);
 
+    // A balança acompanha o cursor de leve (só com mouse; no toque o dedo já está rolando a página)
+    this.pointerTarget = { x: 0, y: 0 };
+    this.pointerNow = { x: 0, y: 0 };
+    this.handlePointer = (e) => {
+      if (e.pointerType !== 'mouse') return;
+      this.pointerTarget.x = (e.clientX / window.innerWidth) * 2 - 1;
+      this.pointerTarget.y = (e.clientY / window.innerHeight) * 2 - 1;
+    };
+    this.handlePointerLeave = () => {
+      this.pointerTarget.x = 0;
+      this.pointerTarget.y = 0;
+    };
+    window.addEventListener('pointermove', this.handlePointer, { passive: true });
+    document.documentElement.addEventListener('pointerleave', this.handlePointerLeave);
+
     this.resize();
     this.setProgress(0, { immediate: true });
     this.loadDefaultModel();
@@ -615,30 +630,44 @@ export class LegalStageScene {
         const fit = Math.min(1, T.maxWidth / width);
 
         const plane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0);
-        // Frente quase preta e fosca (lê bem sobre o bronze e sobre o fundo bege); só a borda é dourada
-        // Frente bem preta e pouco refletiva (o reflexo do ambiente clareava e misturava com o bronze)
+        // Frente prata bem clara, metálica e com brilho próprio leve para saltar do bronze e do fundo bege
         const face = new THREE.MeshStandardMaterial({
           color: colors.face,
-          metalness: 0.05,
-          roughness: 0.55,
-          envMapIntensity: 0.12,
+          metalness: 0.82,
+          roughness: 0.2,
+          envMapIntensity: 1.25,
+          emissive: new THREE.Color(colors.faceGlow),
+          emissiveIntensity: 0.22,
           clippingPlanes: [plane],
           clipShadows: true,
         });
-        // Borda dourada clara com um leve brilho próprio: contorna cada letra contra o prato
+        // Borda e espessura em prata alguns tons mais escura: funciona como a sombra que recorta a letra
         const sides = new THREE.MeshStandardMaterial({
           color: colors.side,
-          metalness: 0.85,
-          roughness: 0.22,
-          emissive: new THREE.Color('#6b4c18'),
-          emissiveIntensity: 0.45,
+          metalness: 0.9,
+          roughness: 0.3,
+          envMapIntensity: 0.7,
+          emissive: new THREE.Color(colors.sideGlow),
+          emissiveIntensity: 0.2,
           clippingPlanes: [plane],
           clipShadows: true,
         });
-        this.panTextMaterials.push(face, sides);
+        // Sombra da letra: a mesma letra em prata escura, deslocada para baixo e para trás
+        const shadowMat = new THREE.MeshStandardMaterial({
+          color: colors.shadow,
+          metalness: 0.7,
+          roughness: 0.38,
+          envMapIntensity: 0.55,
+          clippingPlanes: [plane],
+          clipShadows: true,
+        });
+        this.panTextMaterials.push(face, sides, shadowMat);
 
         const mesh = new THREE.Mesh(geo, [face, sides]);
         mesh.castShadow = true;
+        const shadowMesh = new THREE.Mesh(geo, shadowMat);
+        shadowMesh.position.set(T.size * 0.045, -T.size * 0.06, -T.depth * 1.4);
+        mesh.add(shadowMesh);
         mesh.scale.setScalar(fit);
         const baseY = T.bottomY + (n - 1 - i) * T.lineGap;
         mesh.position.set(0, baseY, T.z);
@@ -650,8 +679,9 @@ export class LegalStageScene {
       this.panTextGroups.push(group);
     };
 
-    build('left', this.leftPanNode, this.panTextContent.left, { face: '#070605', side: '#ecc97c' });
-    build('right', this.rightPanNode, this.panTextContent.right, { face: '#070605', side: '#ecc97c' });
+    const silver = { face: '#eef1f5', faceGlow: '#8d939b', side: '#8a929b', sideGlow: '#2a2e33', shadow: '#4f565f' };
+    build('left', this.leftPanNode, this.panTextContent.left, silver);
+    build('right', this.rightPanNode, this.panTextContent.right, silver);
   }
 
   // Escreve cada linha: o plano de corte anda da esquerda para a direita e a linha assenta de leve
@@ -1027,10 +1057,16 @@ export class LegalStageScene {
         let azTarget = ts.azimuthRad;
         while (azTarget - cs.azimuthRad > Math.PI) azTarget -= Math.PI * 2;
         while (azTarget - cs.azimuthRad < -Math.PI) azTarget += Math.PI * 2;
+        // Cursor suavizado: a câmera gira uns 4° e sobe/desce um pouco em volta da balança
+        const pk = 1 - Math.exp(-dt * (this.calmMotion ? 1.2 : 2.6));
+        const pn = this.pointerNow;
+        pn.x += (this.pointerTarget.x - pn.x) * pk;
+        pn.y += (this.pointerTarget.y - pn.y) * pk;
+        const pointerAmp = this.calmMotion ? 0.35 : 1;
         const goals = {
-          azimuthRad: [azTarget, 8.5],
+          azimuthRad: [azTarget + pn.x * 0.075 * pointerAmp, 8.5],
           radius: [ts.radius, 8.5],
-          camY: [ts.camY, 8.5],
+          camY: [ts.camY - pn.y * 0.14 * pointerAmp, 8.5],
           screenXFrac: [ts.screenXFrac, 8.5],
           screenYFrac: [ts.screenYFrac, 8.5],
           scale: [ts.scale, 8.5],
@@ -1084,6 +1120,8 @@ export class LegalStageScene {
     if (this.rafId) cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this.handleResize);
     document.removeEventListener('visibilitychange', this.handleVisibility);
+    window.removeEventListener('pointermove', this.handlePointer);
+    document.documentElement.removeEventListener('pointerleave', this.handlePointerLeave);
 
     this.controls.dispose();
     this.disposePanTexts();

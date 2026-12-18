@@ -102,6 +102,70 @@ img {
   z-index: 2;
 }
 
+/* ==========================================================================
+   FUNDO VIVO EDITORIAL (atrás do conteúdo e da balança; respira nos espaços claros)
+   ========================================================================== */
+.live-bg {
+  position: fixed;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 100lvh;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+}
+
+/* Canvas pequeno (0,42x / 0,34x) esticado além da borda: o blur fica cremoso sem pesar */
+.live-bg-corda {
+  position: absolute;
+  inset: -48px;
+  width: calc(100% + 96px);
+  height: calc(100% + 96px);
+  filter: blur(26px);
+}
+
+.live-bg-textura {
+  position: absolute;
+  inset: -160px;
+  background-repeat: repeat;
+  background-size: 160px 160px;
+  mix-blend-mode: multiply;
+  opacity: 0.42;
+  will-change: transform;
+}
+
+.live-bg-grade {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+@media (max-width: 959px) {
+  .live-bg-corda {
+    filter: blur(18px);
+  }
+}
+
+/* Quando o navegador desfoca dentro do canvas, o CSS não precisa refazer o blur a cada quadro */
+.live-bg-corda.is-blur-interno {
+  filter: none;
+}
+
+/* Fio de leitura no pé do cabeçalho: prata que termina em bronze */
+.read-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: linear-gradient(90deg, #c9ced4 0%, #e9ecef 45%, var(--accent) 100%);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  pointer-events: none;
+}
+
 .container {
   width: min(var(--container), calc(100% - 32px));
   margin-inline: auto;
@@ -232,6 +296,7 @@ img {
   white-space: nowrap;
   transition:
     transform 0.3s var(--ease),
+    translate 0.45s var(--ease),
     background-color 0.3s var(--ease),
     border-color 0.3s var(--ease),
     color 0.3s var(--ease),
@@ -534,7 +599,14 @@ img {
 .chapters-wrapper {
   position: relative;
   z-index: 3;
-  background: var(--bg);
+  /* Opaca no começo (cobre a balança enquanto ela some) e translúcida depois, para o fundo vivo aparecer */
+  background: linear-gradient(
+    180deg,
+    var(--bg) 0,
+    var(--bg) 95lvh,
+    rgba(247, 244, 238, 0.58) 150lvh,
+    rgba(247, 244, 238, 0.58) 100%
+  );
   border-radius: 32px 32px 0 0;
   box-shadow: 0 -28px 60px -40px rgba(20, 23, 26, 0.35);
   padding-block: 72px 88px;
@@ -716,12 +788,12 @@ img {
 .editorial-band {
   position: relative;
   z-index: 4;
-  background-color: var(--bg);
+  background-color: rgba(247, 244, 238, 0.5);
   padding-block: 120px;
 }
 
 .editorial-band.is-surface {
-  background-color: var(--surface);
+  background-color: rgba(255, 253, 249, 0.62);
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
 }
@@ -749,7 +821,7 @@ button:focus-visible {
 /* Como funciona — galeria que anda para o lado com o scroll (E38 + seção presa) */
 .process-section {
   position: relative;
-  background-color: var(--surface);
+  background-color: rgba(255, 253, 249, 0.55);
 }
 
 .process-sticky {

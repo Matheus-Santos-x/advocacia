@@ -1,10 +1,36 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { MessageCircle } from 'lucide-react';
 import { NAV_LINKS, SITE, buildWhatsAppUrl } from '../data/site.js';
 
 export function Header() {
+  // Fio de progresso da leitura no pé do cabeçalho (só transform: não mexe no layout)
+  const progressRef = useRef(null);
+  useEffect(() => {
+    const el = progressRef.current;
+    if (!el) return undefined;
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      const p = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+      el.style.transform = `scaleX(${p.toFixed(4)})`;
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, []);
+
   return (
     <header className="site-header">
+      <span ref={progressRef} className="read-progress" aria-hidden="true" />
       <div className="container header-inner">
         <a href="#abertura" className="brand-mark" title="Voltar ao topo">
           <span className="brand-title">{SITE.brandPrimary}</span>{' '}

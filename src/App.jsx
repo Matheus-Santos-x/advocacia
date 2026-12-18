@@ -19,6 +19,8 @@ import { FaqSection } from './components/FaqSection.jsx';
 import { ContactSection } from './components/ContactSection.jsx';
 import { ModelTestPanel } from './components/ModelTestPanel.jsx';
 import { BalanceTakes } from './components/BalanceTakes.jsx';
+import { LiveBackground } from './components/LiveBackground.jsx';
+import { ligarBotoesMagneticos } from './lib/magnetico.js';
 import { getSmoothScrollY, snapSmoothScroll, subscribeSmoothScroll } from './lib/smoothScroll.js';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -136,6 +138,7 @@ export default function App() {
   useEffect(() => {
     if (new URLSearchParams(window.location.search).has('modelos')) setShowModelPanel(true);
   }, []);
+  useEffect(() => ligarBotoesMagneticos(), []);
   const [modelStatus, setModelStatus] = useState('Aguardando palco 3D...');
   const [inspectMode, setInspectMode] = useState(false);
 
@@ -671,6 +674,9 @@ export default function App() {
       <a href="#conteudo-principal" className="skip-link">
         Pular para o conteúdo principal
       </a>
+
+      {/* Fundo vivo editorial: fixo atrás da balança e do conteúdo */}
+      <LiveBackground />
 
       {/* Palco 3D fixo com height: 100lvh (Regra 02) */}
       <canvas ref={canvasRef} className="stage-canvas" aria-hidden="true" />
