@@ -112,6 +112,7 @@ Ordem de construção:
 5. Cena(s) presa(s) e 3D.
 6. Efeitos de acabamento, no máximo 5.
 7. Ajustes no celular, desempenho e acessibilidade (`references/mobile-desempenho-qa.md`).
+8. SEO estrutural e leveza com `templates/seo/` (`references/seo-e-leveza.md`): `src/data/cliente.js`, `<head>` gerado, JSON-LD, texto pré-renderizado no HTML, imagem de prévia do WhatsApp, 3D pedido depois do primeiro quadro, fontes no próprio site.
 
 ### Fase 5: Verificação (entrega obrigatória)
 
@@ -120,6 +121,7 @@ Não diga que está pronto sem:
 - Nenhum erro no console (`pageerror`).
 - O primeiro movimento da rolagem não dá pulo.
 - O modelo 3D certo aparece direto, sem modelo provisório piscando antes.
+- `npm run build` com pré-renderização e `npx wrangler@4 dev`: `og:image` com link completo, `robots.txt`/`sitemap.xml` respondendo, sem erro de hidratação, CLS 0 e Lighthouse SEO 100 (seção 10 de `references/seo-e-leveza.md`).
 - Celular com `reducedMotion: 'reduce'` (Pixel 7): os efeitos de scroll continuam, a faixa anda, nada vaza para o lado (nem com a lista do formulário aberta) e há ≥ 40px antes de cada botão de card. Roteiro completo na seção 14 de `references/regras-pc-e-celular.md`.
 
 ## Regras que não se negociam
@@ -139,6 +141,8 @@ Não diga que está pronto sem:
 | Com `prefers-reduced-motion`: corte só o que anda sozinho (entrada automática, partículas); scrub, pin, 3D, faixa e textos de scroll continuam | Muitos Android ligam isso na economia de bateria; cortar tudo faz o site parecer quebrado |
 | Seguir `references/regras-pc-e-celular.md` e usar os módulos de `templates/modulos/` em todo movimento, 3D, faixa, formulário e botão | É o que faz o site sair certo no PC **e** no Android de verdade, sem rodadas de correção |
 | Botão a ≥ 40px da informação que decide o clique | Botão colado na lista parece apertado e barato |
+| Texto do site no HTML (pré-renderizado) e `<head>` gerado de `src/data/cliente.js` | O Google lê tudo sem rodar JS; trocar de cliente é editar um arquivo |
+| Parágrafo e sobretítulo da abertura parados desde o 1º quadro; 3D (`import()`) pedido só depois dele | São o LCP: escondê-los ou fazer o `.glb` disputar a internet com eles derruba a nota no celular |
 
 ## Erros comuns
 
@@ -152,6 +156,8 @@ Não diga que está pronto sem:
 | Animação CSS de scroll não roda no iPhone antigo | `animation-timeline` não suportado | Elemento visível por padrão; usar `@supports (animation-timeline: view())` |
 | Rolagem "de sabão" ou travando no celular | Lenis com `syncTouch: true` | Deixar `syncTouch: false` (padrão): no toque, o celular usa a rolagem nativa e o Lenis só suaviza mouse e trackpad |
 | GLB de 30 MB e carregamento lento | Sem compressão | `gltf-transform optimize --compress meshopt --texture-compress webp` |
+| Título da abertura some de vez depois da pré-renderização | `gsap.from()` criado com a classe `js-anim` ainda no `<html>` (o destino vira o estado escondido) | Tirar a classe antes de criar o `from()` |
+| Prévia do WhatsApp sem imagem | `og:image` relativo ou JPEG grande | Link completo (`__ORIGEM__` + worker) e JPEG 1200 × 630 abaixo de 300 KB |
 | Deploy falha ou passa do limite | Arquivos grandes, muitos builds | Cloudflare: arquivo de até 25 MB, até 20 mil arquivos; juntar commits antes de subir |
 
 ## Antes de começar qualquer site
@@ -177,11 +183,14 @@ Leia `references/regras-pc-e-celular.md` (o que fazer no PC e no celular em movi
 | `references/licoes-site-clinica.md` | SEMPRE, antes de começar e antes de entregar |
 | `references/regras/01-estrutura-e-deploy.md` | Montar o repositório, dependências, Cloudflare (limite de 25 MB) e Git |
 | `references/regras/02-celular-3d-e-qualidade.md` | Celular primeiro, peso dos modelos 3D, gosto aprovado/reprovado pelo cliente, tamanhos de teste |
+| `references/seo-e-leveza.md` | SEMPRE antes de entregar a cliente: meta tags, JSON-LD, pré-renderização, prévia do WhatsApp, 3D leve, fontes e cache |
+| `references/regras/04-seo-e-leveza.md` | Resumo de uma página de `seo-e-leveza.md` |
 | `references/regras/03-movimento-pc-e-celular.md` | Resumo de uma página de `regras-pc-e-celular.md` (os "nunca faça") |
 | `references/fluxos/novo-site-3d.md` | Pedido de site novo do zero: ficha, esqueleto, roteiro, construção e entrega |
 | `references/fluxos/takes-3d-no-scroll.md` | Pedido da seção presa com close no 3D e textos que se escrevem |
 | `references/fluxos/comprimir-modelo-3d.md` | Modelo .glb pesado (de 70 MB para cerca de 1 MB) |
 | `scripts/checar-entrega.mjs` | Fase 5: confere estrutura, lockfile, imports, tamanhos e celular |
 | `templates/starter/` | Fase 4: ponto de partida testado (já segue as regras PC × celular) |
+| `templates/seo/` | Fase 4: `cliente.js`, plugin do `<head>`, pré-renderização, worker, `_headers`, gerador da imagem de prévia |
 | `templates/modulos/` | Fase 4: scroll suave do celular, mola, seguidor com teto, textos que se escrevem, qualidade 3D, faixa viva, seletor próprio |
 | `templates/laboratorio-efeitos.html` | Ver e copiar os efeitos interativos; sorteador de estilo |

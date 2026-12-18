@@ -1450,7 +1450,7 @@ button:focus-visible {
   }
 
   .hero-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0;
   }
 
@@ -1512,7 +1512,7 @@ button:focus-visible {
   }
 
   .takes-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr auto;
     align-items: start;
     padding-top: calc(var(--header-h) + 18px);
@@ -1558,7 +1558,7 @@ button:focus-visible {
   }
 
   .chapters-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
 

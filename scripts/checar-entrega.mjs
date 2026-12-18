@@ -143,6 +143,34 @@ if (css && !/button[^{]*\{[^}]*font-family:\s*inherit/.test(css.replace(/\n/g, '
 if (css && !/100lvh/.test(css) && /webgl|canvas/i.test(js)) avisos.push('O canvas 3D não usa 100lvh: no celular o modelo pode dar um pulo no primeiro scroll.');
 if (css && !/prefers-reduced-motion/.test(css)) avisos.push('O CSS não trata prefers-reduced-motion.');
 
+// 7b) Movimento PC × celular (references/regras-pc-e-celular.md)
+const htmlTodo = (existe('index.html') ? ler('index.html') : '') + js;
+if (/syncTouch\s*:\s*true/.test(js)) erros.push('Lenis com syncTouch: true: no celular a rolagem fica "de sabão" ou trava. Use syncTouch: false (regra 2).');
+if (/<select[\s>]/.test(htmlTodo) && !/data-seletor|SeletorProprio|seletor-proprio|role="combobox"|role=\{?["']combobox/.test(htmlTodo)) avisos.push('Há <select> com a lista nativa do navegador. Use templates/modulos/seletor-proprio.js (regra 13).');
+if (/\.(marquee|faixa)[\w-]*\s*\{[^}]*animation\s*:/.test(css.replace(/\n/g, ' '))) avisos.push('A faixa (marquee) usa animação CSS: ela para no Android com "remover animações" e não reage ao dedo. Use templates/modulos/faixa-viva.js (regra 8).');
+if (/if\s*\(\s*(?:reduced|REDUCED|reducedMotion|reduce|prefersReduced)\s*\)\s*\{?\s*return/.test(js)) avisos.push('O JS sai cedo com "reduzir movimento" (if (reduced) return). Corte só o que anda sozinho; o que segue o scroll continua (regra 1).');
+if (/grid-template-columns:\s*1fr\s*;/.test(css)) avisos.push('Há grid com "grid-template-columns: 1fr": texto longo (ex.: opção de formulário) empurra a página para o lado no celular. Use minmax(0, 1fr) (regra 13).');
+if (/style\.filter\s*=\s*`blur/.test(js) && !/'lite'|'leve'|"lite"|"leve"/.test(js)) avisos.push('Texto animado com filter: blur sem modo leve para o celular. Use templates/modulos/revelar-palavras.js (regra 6).');
+
+// 7c) SEO estrutural e leveza (references/seo-e-leveza.md)
+const indexHtml = existe('index.html') ? ler('index.html') : '';
+const pkgSeo = existe('package.json') ? JSON.parse(ler('package.json')) : {};
+const wranglerTxt = existe('wrangler.json') ? ler('wrangler.json') : '';
+if (!existe('src/data/cliente.js')) avisos.push('Falta src/data/cliente.js (contato, endereço e SEO do cliente num arquivo só). Modelo em templates/seo/.');
+if (indexHtml && !indexHtml.includes('<!-- SEO -->') && !/property="og:image"/.test(indexHtml)) avisos.push('index.html sem <!-- SEO --> (plugin do <head>) e sem og:image: o link no WhatsApp sai sem prévia.');
+if (/property="og:image"\s+content="\/(?!\/)/.test(indexHtml)) avisos.push('og:image com link relativo: o WhatsApp não mostra. Use link completo (plugin-seo + worker).');
+if (/fonts\.googleapis\.com/.test(indexHtml)) avisos.push('Google Fonts por CSS externo bloqueia a primeira pintura (~800 ms). Baixe o .woff2 para public/fonts/web/.');
+if (/<link[^>]+rel="preload"[^>]+\.glb/.test(indexHtml)) avisos.push('Preload de .glb no HTML disputa a internet com o texto no 4G. Peça o 1º modelo no main.jsx depois do primeiro quadro.');
+if (!/pre-renderizar|prerender|renderToString/.test(JSON.stringify(pkgSeo.scripts || {})) && existe('src/main.jsx')) avisos.push('Build sem pré-renderização: o texto do site não está no HTML para o Google. Use templates/seo/ (entry-server + pre-renderizar).');
+if (indexHtml.includes('<!-- SEO -->') && wranglerTxt && !/"main"\s*:/.test(wranglerTxt)) {
+  const cli = existe('src/data/cliente.js') ? ler('src/data/cliente.js') : '';
+  if (/siteUrl:\s*''/.test(cli)) erros.push('seo.siteUrl vazio sem worker: __ORIGEM__ fica escrito no HTML. Ponha "main": "worker/index.js" e run_worker_first no wrangler.json.');
+}
+if (/method:\s*['"]HEAD['"]/.test(js)) avisos.push('fetch HEAD antes de baixar o modelo: uma ida e volta a mais ao servidor. Baixe direto e, se falhar, tente o próximo arquivo.');
+if (/^import\s[^;]*from\s+['"]three['"]/m.test(codigo.filter(({ rel }) => /App\.(j|t)sx?$/.test(rel)).map(({ rel }) => ler(rel)).join('\n'))) avisos.push('App importa three direto: o 3D entra no pacote inicial. Use import() dinâmico da cena.');
+if (!publicos.some((f) => /favicon\.(svg|ico|png)$/.test(f.rel))) avisos.push('Sem favicon em public/: o console mostra 404 e o Lighthouse tira ponto.');
+if (!publicos.some((f) => /_headers$/.test(f.rel))) avisos.push('Sem public/_headers: sem cache longo para assets e fontes.');
+
 // 8) Git: node_modules e dist não podem ir para o repositório
 try {
   const rastreados = execSync('git ls-files', { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString();

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- Título, descrição, Open Graph, Twitter e JSON-LD saem de src/data/cliente.js (scripts/seo/plugin-seo.mjs) -->
+    <!-- SEO -->
+    <!-- Fontes no próprio site: sem esperar o Google Fonts (cada arquivo cobre todos os pesos usados) -->
+    <link rel="preload" href="/fonts/web/cormorant.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/web/jakarta.woff2" as="font" type="font/woff2" crossorigin />
+    <style>
+      @font-face {
+        font-family: 'Cormorant Garamond';
+        font-style: normal;
+        font-weight: 300 700;
+        font-display: swap;
+        src: url(/fonts/web/cormorant.woff2) format('woff2');
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+      @font-face {
+        font-family: 'Plus Jakarta Sans';
+        font-style: normal;
+        font-weight: 200 800;
+        font-display: swap;
+        src: url(/fonts/web/jakarta.woff2) format('woff2');
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+    </style>
+    <script>
+      // O HTML já chega pronto (pré-renderizado). Esta classe esconde só as palavras do título
+      // até a animação de entrada começar, para não piscar. Se o JS falhar, tudo aparece em 3,5 s.
+      document.documentElement.classList.add('js-anim');
+      setTimeout(function () {
+        if (!window.__appReady) document.documentElement.classList.remove('js-anim');
+      }, 3500);
+    </script>
+  </head>
+  <body>
+    <div id="root"><!--app--></div>
+    <noscript>
+      <p style="padding:24px;font-family:sans-serif">NOME DO NEGÓCIO · Endereço completo · Telefone</p>
+    </noscript>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
