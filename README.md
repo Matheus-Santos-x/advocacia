@@ -25,11 +25,21 @@ node scripts/checar-entrega.mjs
 
 ## Onde editar textos, contatos e poses 3D
 
-Todo o conteúdo editável está centralizado em um único arquivo:
+- [`src/data/cliente.js`](src/data/cliente.js) — **dados do cliente**: nome, telefone, WhatsApp, e-mail, endereço, coordenadas do mapa, cidades atendidas, horário, redes sociais e os textos de SEO (título e descrição do Google, prévia do WhatsApp/Facebook/X, domínio oficial). Para adaptar o site a outro cliente, comece por aqui.
+- [`src/data/site.js`](src/data/site.js) — textos das seções (desktop e `bodyMobile`), perguntas do FAQ, serviços da faixa e poses da câmera/objeto 3D (`MOBILE_BREAKPOINT = 960`).
 
-- [`src/data/site.js`](src/data/site.js) — textos (desktop e `bodyMobile`), dados do escritório, WhatsApp com DDD, Instagram, Google Maps, perguntas do FAQ, serviços da faixa e poses da câmera/objeto 3D por capítulo (`MOBILE_BREAKPOINT = 960`).
+> Campos pendentes do cliente (WhatsApp comercial, Instagram oficial, coordenadas do mapa, domínio oficial e números de OAB dos demais integrantes) estão vazios em `src/data/cliente.js` / `src/data/site.js`. Campo vazio simplesmente não aparece.
 
-> Campos pendentes do cliente (WhatsApp comercial com DDD, Instagram oficial e números de OAB dos demais integrantes da fachada) estão comentados dentro de `src/data/site.js`. A foto da fachada já está otimizada em `public/images/fachada.webp`.
+---
+
+## SEO estrutural (como funciona)
+
+- **`<head>` gerado no build** por [`scripts/seo/plugin-seo.mjs`](scripts/seo/plugin-seo.mjs) a partir de `cliente.js`: título, descrição, canonical, Open Graph (WhatsApp/Facebook), Twitter/X, geo e **JSON-LD** (`LegalService` — tipo de LocalBusiness — + `WebSite` + `WebPage` + `FAQPage` montado das perguntas do FAQ).
+- **HTML pré-renderizado**: o build gera o texto completo da página dentro do `index.html` ([`scripts/seo/pre-renderizar.mjs`](scripts/seo/pre-renderizar.mjs)). O Google lê tudo sem rodar JavaScript e o visitante vê o texto antes do 3D carregar; o React só "acorda" a página (`hydrateRoot`).
+- **`robots.txt` e `sitemap.xml`** são gerados no build.
+- **Domínio**: enquanto `seo.siteUrl` estiver vazio, o worker ([`worker/index.js`](worker/index.js)) troca `__ORIGEM__` pelo endereço em que o site foi aberto — a imagem da prévia do WhatsApp sempre tem link completo. Quando o domínio oficial estiver no ar, preencha `seo.siteUrl`.
+- **Imagem da prévia** (`public/og-image.jpg`, 1200×630) e ícone (`public/apple-touch-icon.png`): `npm run build && npm run imagem-og` gera os dois a partir do próprio site.
+- **Leveza**: fontes no próprio site (sem Google Fonts), modelo 3D da abertura pré-carregado com prioridade baixa, cache longo em `public/_headers`.
 
 ---
 
@@ -55,7 +65,9 @@ Este projeto está configurado para **Cloudflare Workers (Workers Builds)** via 
 
 - **Build command:** `npm run build`
 - **Deploy command:** `npx wrangler deploy`
-- **Pasta publicada:** `./dist` (definida em `wrangler.json`)
+- **Pasta publicada:** `./dist` (definida em `wrangler.json`), com o worker `worker/index.js` na frente só de `/`, `/robots.txt` e `/sitemap.xml`
+
+Para testar localmente exatamente como na Cloudflare (com o worker): `npm run build && npm run preview:worker` e abra `http://localhost:8787`.
 
 Antes de subir para o GitHub, confira sempre:
 

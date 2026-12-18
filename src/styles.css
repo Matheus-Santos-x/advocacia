@@ -1709,3 +1709,11 @@ button:focus-visible {
     transition: none !important;
   }
 }
+
+/* HTML pré-renderizado: as palavras do título ficam escondidas só até o GSAP assumir a entrada
+   (index.html coloca js-anim no <html>; App.jsx tira). Com "reduzir movimento" nada se esconde. */
+@media (prefers-reduced-motion: no-preference) {
+  html.js-anim .hero-word {
+    opacity: 0;
+  }
+}

@@ -5,9 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && vite build --ssr src/entry-server.jsx --outDir dist-ssr && node scripts/seo/pre-renderizar.mjs",
     "preview": "vite preview",
-    "checar": "node scripts/checar-entrega.mjs"
+    "checar": "node scripts/checar-entrega.mjs",
+    "imagem-og": "node scripts/seo/gerar-imagem-og.mjs",
+    "preview:worker": "npx wrangler@4 dev --port 8787"
   },
   "dependencies": {
     "gsap": "^3.12.7",

@@ -6,8 +6,8 @@ export function Header() {
   return (
     <header className="site-header">
       <div className="container header-inner">
-        <a href="#abertura" className="brand-mark" aria-label={`${SITE.brandPrimary} ${SITE.brandSecondary} — voltar ao topo`}>
-          <span className="brand-title">{SITE.brandPrimary}</span>
+        <a href="#abertura" className="brand-mark" title="Voltar ao topo">
+          <span className="brand-title">{SITE.brandPrimary}</span>{' '}
           <span className="brand-sub">
             {SITE.brandSecondary}
             <span className="brand-sub-city"> · {SITE.city}</span>

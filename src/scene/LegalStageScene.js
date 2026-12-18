@@ -716,38 +716,16 @@ export class LegalStageScene {
     }
   }
 
-  async checkAssetExists(url) {
-    try {
-      const res = await fetch(url, { method: 'HEAD' });
-      if (!res.ok) return false;
-      const contentType = res.headers.get('content-type') || '';
-      if (/text\/html/i.test(contentType)) return false;
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
   async loadDefaultModel() {
     this.onStatusChange('Carregando modelo 3D...');
     const preferred = this.isMobile ? STAGE_MODEL.mobileUrl : STAGE_MODEL.desktopUrl;
     const fallback = STAGE_MODEL.desktopUrl;
 
-    let urlToLoad = null;
-    if (await this.checkAssetExists(preferred)) {
-      urlToLoad = preferred;
-    } else if (!this.disposed && preferred !== fallback && (await this.checkAssetExists(fallback))) {
-      urlToLoad = fallback;
-    }
-
-    if (this.disposed) return;
-
-    if (!urlToLoad) {
-      this.onStatusChange('Nenhum .glb encontrado em public/models/ (site operando limpo).');
-      return;
-    }
-
-    await this.loadModelFromUrl(urlToLoad, { applyEditorialTextures: true });
+    // Baixa direto (sem pergunta HEAD antes): aproveita o <link rel="preload"> do index.html
+    // e economiza uma ida e volta ao servidor. Só tenta a versão normal se a leve falhar.
+    if (await this.loadModelFromUrl(preferred, { applyEditorialTextures: true })) return;
+    if (this.disposed || preferred === fallback) return;
+    await this.loadModelFromUrl(fallback, { applyEditorialTextures: true });
   }
 
   async applyEditorialPbrTextures(root) {

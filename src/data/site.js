@@ -4,7 +4,9 @@
 // ============================================================================
 // Todo texto, contato, pergunta do FAQ e pose da câmera 3D fica centralizado aqui.
 // Regra 02: NUNCA inventar nomes, OABs, números de clientes ou prêmios.
-// Campos ainda pendentes do cliente estão comentados abaixo para preenchimento fácil.
+// Contato, endereço, horário e SEO do cliente ficam em src/data/cliente.js.
+
+import { CLIENTE, CIDADE_UF, ENDERECO_LINHA_1, ENDERECO_LINHA_2 } from './cliente.js';
 
 export const MOBILE_BREAKPOINT = 960;
 
@@ -12,10 +14,10 @@ export const SITE = {
   // Identidade real verificada na fachada e no CNPJ ativo (desde 2016)
   brandPrimary: 'André Takashi Ono',
   brandSecondary: 'Advocacia',
-  legalName: 'Ono e Bianchi Sociedade de Advogados',
-  cnpj: '26.176.986/0001-49',
+  legalName: CLIENTE.razaoSocial,
+  cnpj: CLIENTE.cnpj,
   tagline: 'Direito Previdenciário · INSS',
-  city: 'Lençóis Paulista – SP',
+  city: CIDADE_UF,
 
   // Responsável verificado (OAB confirmada em registros públicos)
   leadLawyer: {
@@ -32,30 +34,19 @@ export const SITE = {
     { name: 'Marcos Ramos', oab: '' /* Confirmar OAB com o escritório */ },
   ],
 
-  // ==========================================================================
-  // CAMPOS PARA O CLIENTE PREENCHER AO FECHAR O PROJETO:
-  // ==========================================================================
-  // 1) WhatsApp comercial somente dígitos com DDI + DDD (ex.: '5514999999999')
-  //    Enquanto vazio, os botões abrem o WhatsApp com a mensagem pronta para escolher o contato.
-  whatsappNumber: '',
-
-  // 2) Instagram oficial (ex.: 'https://instagram.com/andretakashiono.adv')
-  instagramUrl: '',
-  instagramHandle: '',
-
-  // 4) Aviso discreto de proposta conceitual no rodapé (deixar '' quando o site for oficializado)
+  // Aviso discreto de proposta conceitual no rodapé (deixar '' quando o site for oficializado)
   conceptNotice: 'Proposta conceitual de website · não oficial até aprovação do escritório.',
 
-  // 5) Horário de atendimento (confirmar com o escritório se desejar ajustar)
-  hours: 'Segunda a sexta, das 8h30 às 17h30',
-
-  // Contato e endereço verificados no CNPJ
-  phoneDisplay: '(14) 3264-1579',
-  phoneHref: 'tel:+551432641579',
-  addressLine1: 'Rua Treze de Maio, 972 – Centro',
-  addressLine2: 'Lençóis Paulista – SP · CEP 18682-047',
-  mapsUrl:
-    'https://www.google.com/maps/search/?api=1&query=Rua+Treze+de+Maio,+972,+Lencois+Paulista+-+SP',
+  // Contato, endereço, horário e redes vêm de src/data/cliente.js (edite lá)
+  whatsappNumber: CLIENTE.whatsapp,
+  instagramUrl: CLIENTE.instagram.url,
+  instagramHandle: CLIENTE.instagram.usuario,
+  hours: CLIENTE.horarioTexto,
+  phoneDisplay: CLIENTE.telefone.exibir,
+  phoneHref: `tel:${CLIENTE.telefone.internacional}`,
+  addressLine1: ENDERECO_LINHA_1,
+  addressLine2: ENDERECO_LINHA_2,
+  mapsUrl: CLIENTE.mapaUrl,
 
   defaultWhatsAppMessage:
     'Olá! Vim pelo site do escritório André Takashi Ono Advocacia e gostaria de tirar uma dúvida sobre Direito Previdenciário (INSS).',
@@ -87,7 +78,7 @@ export const HERO = {
   primaryCta: 'Falar pelo WhatsApp',
   secondaryCta: 'Ver áreas de atuação',
   metaItems: [
-    { label: 'Sede própria', value: 'Rua Treze de Maio, 972 – Centro' },
+    { label: 'Sede própria', value: ENDERECO_LINHA_1 },
     { label: 'Registro', value: 'OAB/SP 229.744 · Ativo desde 2016' },
   ],
 };

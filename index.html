@@ -3,51 +3,46 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>André Takashi Ono Advocacia — Direito Previdenciário (INSS) em Lençóis Paulista</title>
-    <meta
-      name="description"
-      content="André Takashi Ono Advocacia (Ono e Bianchi Sociedade de Advogados) em Lençóis Paulista - SP. Atuação dedicada em Direito Previdenciário (INSS): aposentadorias, benefícios por incapacidade, BPC/LOAS e planejamento previdenciário."
-    />
-    <meta name="theme-color" content="#F7F4EE" />
-    <meta property="og:type" content="website" />
-    <meta property="og:locale" content="pt_BR" />
-    <meta
-      property="og:title"
-      content="André Takashi Ono Advocacia — Direito Previdenciário em Lençóis Paulista"
-    />
-    <meta
-      property="og:description"
-      content="Aposentadorias, benefícios por incapacidade, BPC/LOAS e planejamento do INSS com atendimento humano no Centro de Lençóis Paulista."
-    />
-    <meta property="og:image" content="/images/fachada.webp" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
-      rel="stylesheet"
-    />
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "LegalService",
-        "name": "André Takashi Ono Advocacia",
-        "legalName": "Ono e Bianchi Sociedade de Advogados",
-        "telephone": "+55-14-3264-1579",
-        "address": {
-          "@type": "PostalAddress",
-          "streetAddress": "Rua Treze de Maio, 972 - Centro",
-          "addressLocality": "Lençóis Paulista",
-          "addressRegion": "SP",
-          "postalCode": "18682-047",
-          "addressCountry": "BR"
-        },
-        "areaServed": "Lençóis Paulista e região",
-        "priceRange": "$$"
+    <!-- Título, descrição, Open Graph, Twitter e JSON-LD saem de src/data/cliente.js (scripts/seo/plugin-seo.mjs) -->
+    <!-- SEO -->
+    <!-- Fontes no próprio site: sem esperar o Google Fonts (cada arquivo cobre todos os pesos usados) -->
+    <link rel="preload" href="/fonts/web/cormorant.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/web/jakarta.woff2" as="font" type="font/woff2" crossorigin />
+    <style>
+      @font-face {
+        font-family: 'Cormorant Garamond';
+        font-style: normal;
+        font-weight: 300 700;
+        font-display: swap;
+        src: url(/fonts/web/cormorant.woff2) format('woff2');
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
       }
+      @font-face {
+        font-family: 'Plus Jakarta Sans';
+        font-style: normal;
+        font-weight: 200 800;
+        font-display: swap;
+        src: url(/fonts/web/jakarta.woff2) format('woff2');
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+    </style>
+    <!-- Modelo 3D da abertura: já começa a baixar, mas com prioridade baixa para não atrasar o texto -->
+    <link rel="preload" href="/models/balanca.glb" as="fetch" type="model/gltf-binary" crossorigin="anonymous" fetchpriority="low" media="(min-width: 960px)" />
+    <link rel="preload" href="/models/balanca-mobile.glb" as="fetch" type="model/gltf-binary" crossorigin="anonymous" fetchpriority="low" media="(max-width: 959.98px)" />
+    <script>
+      // O HTML já chega pronto (pré-renderizado). Esta classe esconde só as palavras do título
+      // até a animação de entrada começar, para não piscar. Se o JS falhar, tudo aparece em 3,5 s.
+      document.documentElement.classList.add('js-anim');
+      setTimeout(function () {
+        if (!window.__appReady) document.documentElement.classList.remove('js-anim');
+      }, 3500);
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><!--app--></div>
+    <noscript>
+      <p style="padding:24px;font-family:sans-serif">André Takashi Ono Advocacia · Rua Treze de Maio, 972 – Centro, Lençóis Paulista – SP · (14) 3264-1579</p>
+    </noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

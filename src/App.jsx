@@ -131,11 +131,11 @@ export default function App() {
   const [hideBottomBlur, setHideBottomBlur] = useState(false);
 
   // Regra 01 & 02: painel de teste só aparece com ?modelos na URL (nunca para visitantes)
-  const [showModelPanel, setShowModelPanel] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    const params = new URLSearchParams(window.location.search);
-    return params.has('modelos');
-  });
+  // Começa fechado (igual no HTML pré-renderizado) e abre logo depois se a URL tiver ?modelos
+  const [showModelPanel, setShowModelPanel] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has('modelos')) setShowModelPanel(true);
+  }, []);
   const [modelStatus, setModelStatus] = useState('Aguardando palco 3D...');
   const [inspectMode, setInspectMode] = useState(false);
 
@@ -487,6 +487,9 @@ export default function App() {
         // Estado inicial síncrono evita flicker de 2 frames antes da entrada
         gsap.set(words, { opacity: 0, y: 12, filter: 'blur(4px)' });
       }
+      // A partir daqui o GSAP controla o título: a classe js-anim (index.html) já pode sair
+      window.__appReady = true;
+      document.documentElement.classList.remove('js-anim');
 
       // Regra 02 (Erro 9): entrada do título após 2 rAF + lagSmoothing(250, 33) durante entrada
       raf1 = requestAnimationFrame(() => {
@@ -682,10 +685,13 @@ export default function App() {
               <span className="eyebrow">{HERO.eyebrow}</span>
 
               <h1 className="display-title hero-title" aria-label={HERO.titleLines.join(' ')}>
-                {HERO.titleLines.map((line) => {
+                {HERO.titleLines.map((line, lineIdx) => {
                   const words = line.split(' ');
                   return (
-                    <span key={line} className="hero-title-line" aria-hidden="true">
+                    <React.Fragment key={line}>
+                    {/* espaço entre as linhas: os robôs leem "INSS, explicado" e não "INSS,explicado" */}
+                    {lineIdx > 0 ? ' ' : null}
+                    <span className="hero-title-line" aria-hidden="true">
                       {words.map((word, idx) => (
                         <React.Fragment key={`${line}-${idx}`}>
                           <span className="hero-word">{word}</span>
@@ -693,6 +699,7 @@ export default function App() {
                         </React.Fragment>
                       ))}
                     </span>
+                    </React.Fragment>
                   );
                 })}
               </h1>
