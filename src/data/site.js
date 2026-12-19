@@ -99,13 +99,13 @@ export const STAGE_MODEL = {
   fitSizeDesktop: 1.9,
   fitSizeMobile: 1.24,
   // Fonte das letras 3D (gerada por scripts/gerar-fonte-3d.cjs, só com as letras do português)
-  textFont: '/fonts/cormorant-700.typeface.json',
+  textFont: '/fonts/cormorant-600.typeface.json',
   // Para onde a câmera mira no close: 0 = fundo do prato, 1 = argola de cima
   panAimFrac: 0.34,
   // Letras 3D em cima dos pratos, em unidades do próprio prato (a bacia fica em y ≈ -1,0 e tem 0,84 de largura)
   panText: {
     size: 0.085, // altura da letra
-    depth: 0.012, // espessura: chapinha fina, só para ter volume e sombra
+    depth: 0.009, // espessura: chapinha fina, só para ter volume e sombra
     lineGap: 0.125, // distância entre as linhas
     bottomY: -0.99, // linha de baixo apoiada dentro da bacia
     z: 0.12, // dentro da bacia, um pouco à frente do centro (a sombra cai no bronze)

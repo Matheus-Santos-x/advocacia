@@ -1,6 +1,6 @@
 // Gera public/fonts/*.typeface.json (letras 3D das balanças) a partir de um .woff
 // Uso (instale só na hora, fora do projeto): npm i opentype.js@1.3.4 @fontsource/cormorant-garamond
-// node scripts/gerar-fonte-3d.cjs caminho/da/fonte.woff public/fonts/cormorant-700.typeface.json
+// node scripts/gerar-fonte-3d.cjs caminho/da/fonte.woff public/fonts/cormorant-600.typeface.json
 // Converte a fonte (WOFF) em JSON "typeface" do Three.js, só com as letras do português
 const opentype = require('opentype.js');
 const fs = require('fs');

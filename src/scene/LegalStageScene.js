@@ -619,8 +619,8 @@ export class LegalStageScene {
           depth: T.depth,
           curveSegments: this.isMobile ? 3 : 4,
           bevelEnabled: true,
-          bevelThickness: T.depth * 0.35,
-          bevelSize: T.size * 0.03,
+          bevelThickness: T.depth * 0.3,
+          bevelSize: T.size * 0.012,
           bevelSegments: 1,
         });
         geo.computeBoundingBox();
