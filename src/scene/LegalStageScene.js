@@ -630,14 +630,14 @@ export class LegalStageScene {
         const fit = Math.min(1, T.maxWidth / width);
 
         const plane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0);
-        // Frente prata bem clara, metálica e com brilho próprio leve para saltar do bronze e do fundo bege
+        // Frente em prata média (não ofusca), metálica e com um brilho próprio bem fraco para ler sobre o bronze
         const face = new THREE.MeshStandardMaterial({
           color: colors.face,
-          metalness: 0.82,
-          roughness: 0.2,
-          envMapIntensity: 1.25,
+          metalness: 0.85,
+          roughness: 0.32,
+          envMapIntensity: 0.75,
           emissive: new THREE.Color(colors.faceGlow),
-          emissiveIntensity: 0.22,
+          emissiveIntensity: 0.06,
           clippingPlanes: [plane],
           clipShadows: true,
         });
@@ -679,7 +679,7 @@ export class LegalStageScene {
       this.panTextGroups.push(group);
     };
 
-    const silver = { face: '#eef1f5', faceGlow: '#8d939b', side: '#8a929b', sideGlow: '#2a2e33', shadow: '#4f565f' };
+    const silver = { face: '#8e959e', faceGlow: '#4a5058', side: '#545b63', sideGlow: '#17191c', shadow: '#33383e' };
     build('left', this.leftPanNode, this.panTextContent.left, silver);
     build('right', this.rightPanNode, this.panTextContent.right, silver);
   }
