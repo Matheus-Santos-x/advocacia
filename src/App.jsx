@@ -191,7 +191,10 @@ export default function App() {
     // nunca roda em menos de ~3,4 s, então tudo desliza como no PC com o Lenis.
     const follow = { x: null, v: 0, raf: 0, last: 0 };
     const FOLLOW_OMEGA = 6.5;
-    const FOLLOW_MIN_SECONDS = 3.4;
+    const FOLLOW_MIN_SECONDS = 2.4;
+    // Teto de atraso: a balança nunca fica mais que ~28% da tela atrás do scroll real. Sem isto, quem
+    // sobe rápido até o topo vê a sequência inteira se desfazendo acelerada depois que a página parou.
+    const FOLLOW_MAX_LAG = 0.28;
     const followStep = (now) => {
       follow.raf = 0;
       const dt = Math.min(0.05, Math.max(0.001, (now - follow.last) / 1000));
@@ -218,6 +221,9 @@ export default function App() {
         follow.x = nx;
         follow.v = v;
       }
+      const maxLag = h * FOLLOW_MAX_LAG;
+      if (target - follow.x > maxLag) follow.x = target - maxLag;
+      else if (follow.x - target > maxLag) follow.x = target + maxLag;
       const done = Math.abs(target - follow.x) < 0.5 && Math.abs(follow.v) < 2;
       if (done) {
         follow.x = target;

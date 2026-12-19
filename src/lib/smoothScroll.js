@@ -28,6 +28,10 @@ function tick(now) {
     current = target;
   } else {
     current += (target - current) * (1 - Math.exp(-K * dt));
+    // Teto de atraso: rolando rápido, os efeitos acompanham a página em vez de rodarem todos de uma vez depois
+    const maxLag = window.innerHeight * 0.28;
+    if (target - current > maxLag) current = target - maxLag;
+    else if (current - target > maxLag) current = target + maxLag;
     if (Math.abs(target - current) < 0.3) current = target;
   }
   notify();
