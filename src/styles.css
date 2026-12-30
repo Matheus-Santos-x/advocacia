@@ -156,9 +156,9 @@ img {
 /* Fio de leitura no pé do cabeçalho: prata que termina em bronze */
 .read-progress {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
+  left: 24px;
+  right: 24px;
+  bottom: 0;
   height: 2px;
   background: linear-gradient(90deg, #c9ced4 0%, #e9ecef 45%, var(--accent) 100%);
   transform: scaleX(0);
@@ -174,26 +174,46 @@ img {
 /* ==========================================================================
    HEADER FIXO (botão principal SEMPRE visível no celular)
    ========================================================================== */
+/* Topo: pílula de vidro flutuante (some ao descer, volta ao subir) */
 .site-header {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   z-index: 40;
-  padding-top: env(safe-area-inset-top, 0px);
-  background: rgba(247, 244, 238, 0.82);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--line);
-  transition: background-color 0.35s var(--ease), border-color 0.35s var(--ease);
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) 12px 0;
+  pointer-events: none;
 }
 
 .header-inner {
-  min-height: var(--header-h);
+  pointer-events: auto;
+  position: relative;
+  overflow: hidden;
+  width: min(var(--container), 100%);
+  margin-inline: auto;
+  min-height: calc(var(--header-h) - 8px);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  padding: 6px 7px 6px 22px;
+  border-radius: var(--radius-pill);
+  background: rgba(247, 244, 238, 0.82);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 10px 30px rgba(20, 23, 26, 0.06);
+  transition: transform 520ms var(--ease), opacity 320ms var(--ease),
+    background-color 0.35s var(--ease), border-color 0.35s var(--ease);
+}
+.site-header[data-escondido] .header-inner {
+  transform: translateY(calc(-100% - 24px));
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-header[data-escondido] .header-inner {
+    transform: none;
+  }
 }
 
 .skip-link {

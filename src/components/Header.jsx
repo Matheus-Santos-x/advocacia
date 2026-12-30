@@ -1,10 +1,13 @@
 import React, { useEffect, useRef } from 'react';
 import { MessageCircle } from 'lucide-react';
 import { NAV_LINKS, SITE, buildWhatsAppUrl } from '../data/site.js';
+import { useHeaderQueSome } from '../lib/headerQueSome.js';
 
 export function Header() {
   // Fio de progresso da leitura no pé do cabeçalho (só transform: não mexe no layout)
   const progressRef = useRef(null);
+  const headerRef = useRef(null);
+  useHeaderQueSome(headerRef);
   useEffect(() => {
     const el = progressRef.current;
     if (!el) return undefined;
@@ -29,9 +32,9 @@ export function Header() {
   }, []);
 
   return (
-    <header className="site-header">
-      <span ref={progressRef} className="read-progress" aria-hidden="true" />
-      <div className="container header-inner">
+    <header className="site-header" ref={headerRef}>
+      <div className="header-inner">
+        <span ref={progressRef} className="read-progress" aria-hidden="true" />
         <a href="#abertura" className="brand-mark" title="Voltar ao topo">
           <span className="brand-title">{SITE.brandPrimary}</span>{' '}
           <span className="brand-sub">
